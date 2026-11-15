@@ -1,7 +1,7 @@
-name: Publish documentation
+name: Publish Arcade to GitHub Pages
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,16 +18,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
-      - run: python tools/build_docs.py
-      - run: python tools/check_gallery_media.py
-      - run: python tools/check_original_viewports.py
-      - run: python tools/check_release.py
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - name: Build PixiJS v8 Arcade Portal
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: web/dist
       - uses: actions/deploy-pages@v4
         id: deployment

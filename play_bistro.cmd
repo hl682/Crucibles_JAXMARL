@@ -1,4 +1,0 @@
-@echo off
-setlocal
-cd /d "%~dp0"
-call start.cmd --game 215 %*

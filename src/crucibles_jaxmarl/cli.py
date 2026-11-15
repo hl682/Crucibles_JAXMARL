@@ -1,32 +1,79 @@
+"""CLI for Crucibles_JAXMARL smoke tests and vectorized throughput benchmarks."""
+
+from __future__ import annotations
+
 import argparse
-import json
+import time
+import jax
+import jax.numpy as jnp
 
-def main():
-    p=argparse.ArgumentParser(prog='crucibles');sub=p.add_subparsers(dest='command',required=True)
-    sub.add_parser('list')
-    play=sub.add_parser('play');play.add_argument('--game',default='225');play.add_argument('--port',type=int,default=8765)
-    play.add_argument('--bind',default='127.0.0.1',help='Bind a local/LAN interface; use 0.0.0.0 for LAN multiplayer')
-    play.add_argument('--runs',default='local-runs');play.add_argument('--engineering',action='store_true')
-    smoke=sub.add_parser('smoke');smoke.add_argument('--game',default='072')
-    a=p.parse_args()
-    if a.command=='list':
-        from .registry import _rows
-        for r in _rows:print(f"{r['key']}  A{r['dimensions']['num_agents']} H{r['dimensions']['max_steps']}  {r['title']}")
-    elif a.command=='play':
-        if not 1024<=a.port<=65535:p.error('port must be in 1024..65535')
-        from .registry import game_info
-        try:selected=game_info(a.game)['id']
-        except ValueError as e:p.error(str(e))
-        from .server import serve
-        try:serve(a.port,selected,a.runs,a.engineering,bind=a.bind)
-        except OSError as e:p.exit(1,f'Unable to listen on {a.bind}:{a.port}: {e}\nUse --port 8766 if another service owns 8765.\n')
-    else:
-        import jax
-        from . import make
-        e=make(a.game);key=jax.random.PRNGKey(0);obs,s=jax.jit(e.reset)(key)
-        actions=e.sample_actions(jax.random.fold_in(key,1),s)
-        obs,s,r,d,i=jax.jit(e.step_env)(jax.random.fold_in(key,2),s,actions)
-        jax.block_until_ready(r)
-        print(json.dumps(dict(game=e.name,agents=e.num_agents,step=1,rewards={k:float(v) for k,v in r.items()},done=bool(d['__all__']))))
+from crucibles_jaxmarl.registry import make, registered_envs
 
-if __name__=='__main__':main()
+
+def run_benchmark(env_id: str, num_envs: int = 1024, num_steps: int = 200) -> dict[str, float]:
+    env = make(env_id)
+    rng = jax.random.PRNGKey(42)
+
+    reset_vmap = jax.jit(jax.vmap(env.reset))
+    step_vmap = jax.jit(jax.vmap(env.step))
+
+    keys = jax.random.split(rng, num_envs)
+    obs, states = reset_vmap(keys)
+    jax.block_until_ready(obs)
+
+    def _scan_body(carry, _):
+        r_key, st = carry
+        r_key, k_act, k_step = jax.random.split(r_key, 3)
+        a_keys = jax.random.split(k_act, len(env.agents))
+        acts = {
+            agent: jax.random.randint(a_keys[i], (num_envs,), 0, env.action_space(agent).n)
+            for i, agent in enumerate(env.agents)
+        }
+        s_keys = jax.random.split(k_step, num_envs)
+        next_obs, next_st, rews, dones, _ = step_vmap(s_keys, st, acts)
+        return (r_key, next_st), rews["agent_0"]
+
+    scan_fn = jax.jit(lambda k, s: jax.lax.scan(_scan_body, (k, s), None, length=num_steps))
+
+    # Warmup XLA compilation
+    (rng, states), warmup_r = scan_fn(rng, states)
+    jax.block_until_ready(warmup_r)
+
+    t0 = time.perf_counter()
+    (rng, states), rewards_trace = scan_fn(rng, states)
+    jax.block_until_ready(rewards_trace)
+    elapsed = time.perf_counter() - t0
+
+    total_steps = num_envs * num_steps
+    sps = total_steps / max(elapsed, 1e-9)
+    print(
+        f"[{env_id}] num_envs={num_envs} steps={num_steps} "
+        f"total_env_steps={total_steps:,} elapsed={elapsed:.4f}s "
+        f"throughput={sps:,.0f} steps/s"
+    )
+    return {"total_steps": float(total_steps), "elapsed_s": elapsed, "steps_per_sec": sps}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="crucibles", description="Crucibles_JAXMARL v2 CLI")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("list", help="List registered JAX environments")
+
+    bench_p = sub.add_parser("benchmark", help="Run vectorized JAX vmap+scan throughput check")
+    bench_p.add_argument("--env", default="all", help="Environment ID or 'all'")
+    bench_p.add_argument("--num-envs", type=int, default=1024)
+    bench_p.add_argument("--steps", type=int, default=200)
+
+    args = parser.parse_args()
+    if args.cmd == "list":
+        for name in registered_envs():
+            print(name)
+    elif args.cmd == "benchmark":
+        targets = registered_envs() if args.env == "all" else [args.env]
+        for eid in targets:
+            run_benchmark(eid, num_envs=args.num_envs, num_steps=args.steps)
+
+
+if __name__ == "__main__":
+    main()

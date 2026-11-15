@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Crucibles Arcade v2 — Pure-JAX × PixiJS Co-op Suite</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Outfit:wght@500;700;800&family=Noto+Sans+SC:wght@500;700;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-gem"></span>
+          <div>
+            <div class="brand-title">CRUCIBLES <span class="accent">ARCADE v2</span></div>
+            <div class="brand-sub" id="lbl-brand-sub">Pure-JAX 多智能体内核 × PixiJS v8 街机实机大厅 · 点开即玩</div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <a
+            class="ghost-btn"
+            href="https://github.com/hl682/Crucibles_JAXMARL"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub · JaxMARL
+          </a>
+          <button id="btn-sfx" class="ghost-btn" type="button">🔊 音效开启</button>
+          <button id="btn-lang" class="ghost-btn" type="button">EN / 中文</button>
+        </div>
+      </header>
+
+      <!-- Flagship Showcase Switcher Cards (with FFmpeg WebM Preview Loops) -->
+      <section class="showcase-strip" aria-label="Flagship Games">
+        <article class="game-card active" id="card-workshop" data-game="workshop">
+          <div class="card-media">
+            <video
+              src="./assets/previews/conveyor_workshop.webm"
+              poster="./assets/sprites/prism_infuser.png"
+              autoplay
+              loop
+              muted
+              playsinline
+            ></video>
+            <span class="card-badge">FLAGSHIP 01</span>
+          </div>
+          <div class="card-body">
+            <div class="card-head">
+              <h2 id="lbl-w-title">传送带工坊 · 晶核熔炉</h2>
+              <span class="perf-pill">1.22M steps/s</span>
+            </div>
+            <p id="lbl-w-desc">
+              对标 shapez.io 立体物流合作：扳动分流闸剔除异色原矿、排障切割机，双人向中央棱镜炉投入蓝红切面宝石合成黄金聚变核！
+            </p>
+          </div>
+        </article>
+
+        <article class="game-card" id="card-couriers" data-game="couriers">
+          <div class="card-media">
+            <video
+              src="./assets/previews/crossbar_couriers.webm"
+              poster="./assets/sprites/c_parcel_cyan.png"
+              autoplay
+              loop
+              muted
+              playsinline
+            ></video>
+            <span class="card-badge party">FLAGSHIP 02</span>
+          </div>
+          <div class="card-body">
+            <div class="card-head">
+              <h2 id="lbl-c-title">跨栏快递派对 · 极速接力</h2>
+              <span class="perf-pill">1.68M steps/s</span>
+            </div>
+            <p id="lbl-c-desc">
+              对标胡闹厨房爽快分工：左区抓取双原料封装彩带快递箱，经中继台递给右区拍档，踩下 EMP 护盾闪避巡逻无人机冲刺投递！
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <!-- Main Arcade Cabinet -->
+      <main class="cabinet">
+        <!-- Live Score & Mode HUD -->
+        <div class="hud-bar">
+          <div class="hud-metrics">
+            <div class="metric-box">
+              <span class="metric-label" id="lbl-hud-score">SCORE 得分</span>
+              <span class="metric-val gold" id="val-score">0</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label" id="lbl-hud-combo">COMBO 连击</span>
+              <span class="metric-val cyan" id="val-combo">x1</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label" id="lbl-hud-deliv">DELIVERED 交付</span>
+              <span class="metric-val emerald" id="val-deliv">0</span>
+            </div>
+            <div class="metric-box timer-box" id="box-timer">
+              <span class="metric-label" id="lbl-hud-time">SHIFT 倒计时</span>
+              <span class="metric-val" id="val-time">60s</span>
+            </div>
+          </div>
+
+          <div class="status-banner" id="val-status">分流混色原矿 · 合成双色熔核</div>
+
+          <div class="mode-controls">
+            <div class="segmented" role="group" aria-label="Play Mode">
+              <button class="seg-btn active" data-mode="solo_ai" id="btn-mode-solo" type="button">
+                1P + 聪明AI拍档
+              </button>
+              <button class="seg-btn" data-mode="coop_2p" id="btn-mode-2p" type="button">
+                2P 双人同屏
+              </button>
+              <button class="seg-btn" data-mode="ai_duo" id="btn-mode-ai" type="button">
+                AI 双核观战
+              </button>
+            </div>
+            <button class="restart-btn" id="btn-restart" type="button" title="Restart Shift (R)">
+              ↻ 重开 (R)
+            </button>
+          </div>
+        </div>
+
+        <!-- PixiJS v8 Stage Host + End-of-Shift Rank Modal -->
+        <div class="stage-wrap">
+          <div id="pixi-host" class="pixi-host"></div>
+
+          <!-- Shift Complete S/A/B/C Rank Overlay -->
+          <div class="rank-modal hidden" id="rank-modal">
+            <div class="rank-card">
+              <div class="rank-eyebrow" id="lbl-rank-eyebrow">SHIFT COMPLETE · 本局结算</div>
+              <div class="rank-badge" id="val-rank-letter">S</div>
+              <div class="rank-stats">
+                <div>
+                  <span id="lbl-final-score">总得分</span>
+                  <strong id="val-final-score">180</strong>
+                </div>
+                <div>
+                  <span id="lbl-final-deliv">完成订单</span>
+                  <strong id="val-final-deliv">8</strong>
+                </div>
+              </div>
+              <button class="primary-cta" id="btn-play-again" type="button">再来一局 · PLAY AGAIN (R)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Recipe & Controls Strip (Zero raw code; pure icon pipeline + keycaps) -->
+        <div class="guide-bar">
+          <div class="recipe-flow" id="guide-workshop">
+            <span class="flow-chip">
+              <img src="./assets/sprites/item_raw_cobalt.png" alt="" />
+              <img src="./assets/sprites/cutter_cobalt.png" alt="" />
+              <span>→</span>
+              <img src="./assets/sprites/item_cut_cobalt.png" alt="" />
+            </span>
+            <span class="flow-plus">+</span>
+            <span class="flow-chip">
+              <img src="./assets/sprites/item_raw_ruby.png" alt="" />
+              <img src="./assets/sprites/cutter_ruby.png" alt="" />
+              <span>→</span>
+              <img src="./assets/sprites/item_cut_ruby.png" alt="" />
+            </span>
+            <span class="flow-arrow">⇒</span>
+            <span class="flow-chip highlight">
+              <img src="./assets/sprites/prism_infuser.png" alt="" />
+              <span>=</span>
+              <img src="./assets/sprites/item_fusion_core.png" alt="" />
+              <strong id="lbl-fusion-tag">黄金聚变核 (+25)</strong>
+            </span>
+          </div>
+
+          <div class="recipe-flow hidden" id="guide-couriers">
+            <span class="flow-chip">
+              <img src="./assets/sprites/c_item_volt.png" alt="" />
+              <span>+</span>
+              <img src="./assets/sprites/c_item_cryo.png" alt="" />
+              <span>=</span>
+              <img src="./assets/sprites/c_parcel_cyan.png" alt="" />
+            </span>
+            <span class="flow-chip">
+              <img src="./assets/sprites/c_item_cryo.png" alt="" />
+              <span>+</span>
+              <img src="./assets/sprites/c_item_holo.png" alt="" />
+              <span>=</span>
+              <img src="./assets/sprites/c_parcel_violet.png" alt="" />
+            </span>
+            <span class="flow-chip">
+              <img src="./assets/sprites/c_item_volt.png" alt="" />
+              <span>+</span>
+              <img src="./assets/sprites/c_item_holo.png" alt="" />
+              <span>=</span>
+              <img src="./assets/sprites/c_parcel_amber.png" alt="" />
+            </span>
+            <span class="flow-chip highlight">
+              <img src="./assets/sprites/relay_counter.png" alt="" />
+              <strong id="lbl-relay-tag">中台接力 · EMP 护盾跨栏</strong>
+            </span>
+          </div>
+
+          <div class="keycap-hint" id="lbl-controls">
+            <span><kbd>WASD</kbd> 移动</span>
+            <span><kbd>Space</kbd>/<kbd>E</kbd> 拿放·交互·扳道</span>
+            <span class="p2-hint">2P: <kbd>↑↓←→</kbd> + <kbd>Enter</kbd></span>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

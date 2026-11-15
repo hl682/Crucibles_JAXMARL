@@ -4,15 +4,23 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crucibles-jaxmarl"
-version = "0.1.2"
-description = "Source-preserving JAX multi-agent Crucibles environments and local play"
-requires-python = ">=3.10,<3.13"
-dependencies = ["jax==0.4.38", "jaxlib==0.4.38", "numpy==1.26.4", "Pillow>=10.4,<12"]
+version = "2.0.0a1"
+description = "High-craft, human-playable JAX Multi-Agent Reinforcement Learning (MARL) arcade & tactics environments"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "jax>=0.4.30",
+    "jaxlib>=0.4.30",
+    "numpy>=1.26.0",
+    "Pillow>=10.4,<13",
+]
 license = "Apache-2.0"
 readme = "README.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<9", "build>=1.2", "playwright>=1.48,<2"]
+dev = [
+    "pytest>=8.0",
+    "requests>=2.31",
+]
 
 [project.scripts]
 crucibles = "crucibles_jaxmarl.cli:main"
@@ -20,5 +28,6 @@ crucibles = "crucibles_jaxmarl.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.setuptools.package-data]
-crucibles_jaxmarl = ["catalog.json", "presentation.json", "games/*/*.py", "games/*/*.json", "games/*/*.md", "web/*"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
