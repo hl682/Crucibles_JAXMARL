@@ -1,11 +1,13 @@
-# Crucibles_JAXMARL v2.1 — 32 Two-Player Pure-JAX Multi-Paradigm MARL Suite
+# Crucibles_JAXMARL v2.2 Studio Edition — 32 Two-Player Pure-JAX Multi-Paradigm MARL Suite
 
 [简体中文](./README.zh-CN.md) | **English** | [Live Web Arcade (GitHub Pages)](https://hl682.github.io/Crucibles_JAXMARL/)
 
-`Crucibles_JAXMARL` v2.1 pairs **32 two-player Pure-JAX functional MARL environments** (`JaxMARL`-aligned `reset` / `step` / `step_env` / `vmap` / `jit`, zero host loops) with a multi-engine human-playable ecosystem:
-- **PixiJS v8** (2D vector/pixel, 2.5D oblique industrial/strategy, 2D side-scrolling gravity platformers, 360° mouse-aim shooters, and real-time **First-Person 3D DDA Raycasters**).
-- **Three.js WebGL + Blender 4.2 LTS PBR `.glb` models** (4 true-3D spatial physics arenas with shadows & dynamic cameras).
-- **Godot 4.3 Engine Integration** (`godot_project/` + zero-dependency RFC-6455 WebSocket bridge via `crucibles godot-serve`).
+`Crucibles_JAXMARL` v2.2 pairs **32 two-player Pure-JAX functional MARL environments** (`JaxMARL`-aligned `reset` / `step` / `step_env` / `vmap` / `jit`, zero host loops) with a studio-grade multi-engine visual ecosystem:
+- **Blender 4.2 LTS (Cycles OptiX GPU) Art Pipeline**: 12 smooth-beveled PBR `.glb` hero/prop 3D models, 18 bespoke 960×540 3D-lit scenic arena backdrops, 113 studio RGBA sprites, and 10 seamless PBR wall/floor textures (0 external API credits).
+- **Three.js Studio WebGL (`threeStage.ts`)**: `RoomEnvironment` IBL metallic reflections, `UnrealBloomPass` + `ACESFilmic` post-processing, panoramic sky domes, 3D spark bursts, and contact shadows across all 4 true-3D spatial physics games.
+- **Textured First-Person 3D DDA Raycaster (`raycastPack.ts`)**: 180-column UV texture-mapped Blender PBR walls, atmospheric fog, depth-buffered sprite billboards, and first-person weapon/scanner viewmodels.
+- **PixiJS v8 + `pixi-filters`**: GPU particle bloom and full scenic backdrops/hero sprites across all 2D/2.5D packs.
+- **Godot 4.7 Forward+ Live Client (`godot_project/`)**: Runtime `GLTFDocument` `.glb` loader, ACES Filmic, SSAO, Glow/Bloom, and Procedural Sky connected live to `crucibles godot-serve` over RFC-6455 WebSocket.
 - **Keyboard + Mouse + Dual Gamepad (`navigator.getGamepads()` + dual-rumble)** & built-in **Human Baseline Calibration (`crucibles_human_baselines.json`)** with JAX-measured Random & Heuristic reference scores for computing Human-Normalized Score (`HNS%`).
 
 ```mermaid
@@ -13,15 +15,15 @@ flowchart LR
   subgraph JAX["Pure-JAX MARL Kernel (32 Envs · num_agents=2)"]
     REG["registry.py (32 Envs)"]
     HEUR["heuristics.py (32 Scripted AIs)"]
-    VMAP["jax.jit + jax.vmap (10K–2.3M steps/s)"]
+    VMAP["jax.jit + jax.vmap (10K–3.0M steps/s)"]
   end
-  subgraph ART["Headless Blender 4.2 LTS Pipeline"]
-    SPR["82 Isometric 2.5D Sprites (.png)"]
-    GLB["7 Low-Poly PBR 3D Models (.glb)"]
+  subgraph ART["Blender 4.2 LTS Cycles OptiX Studio Pipeline"]
+    SPR["113 Studio Sprites + 18 Scenic Backdrops"]
+    GLB["12 Smooth-Beveled PBR 3D Models (.glb) + 10 PBR Textures"]
   end
   subgraph CLIENTS["Human Play & Baseline Clients (KB + Mouse + Dual Gamepad)"]
-    WEB["Web Arcade: PixiJS v8 + DDA Raycast + Three.js 3D"]
-    GODOT["Godot 4.3 Live Client (WebSocket Bridge)"]
+    WEB["Web Arcade: PixiJS v8 + Textured Raycast + Three.js Bloom/IBL"]
+    GODOT["Godot 4.7 Forward+ Live Client (WebSocket Bridge)"]
     HBL["Human Baseline Store -> crucibles_human_baselines.json"]
   end
 
@@ -30,6 +32,7 @@ flowchart LR
   REG --> GODOT
   SPR --> WEB
   GLB --> WEB
+  GLB --> GODOT
   VMAP --> HBL
   WEB --> HBL
 

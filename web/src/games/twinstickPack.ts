@@ -78,6 +78,7 @@ class SuroiDuelGame implements ArcadeGameModule {
   private gfx = new Graphics();
   private vfx = new VfxManager();
   private crateSpr: Sprite[] = [];
+  private heroSpr: Sprite[] = [];
   private badges: CalloutBadge[] = [];
 
   private pos = [[2.2, 7], [15.8, 7]];
@@ -96,14 +97,24 @@ class SuroiDuelGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_meadow_br", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
+    for (const [rx, ry] of this.rocks) {
+      const sp = new Sprite(ctx.atlas.tex("rock_boulder"));
+      sp.anchor.set(0.5); sp.width = 104; sp.height = 104;
+      sp.position.set(rx * this.S, ry * this.S);
+      this.root.addChild(sp);
+    }
     for (const [cx, cy] of this.crates) {
       const sp = new Sprite(ctx.atlas.tex("loot_crate"));
-      sp.anchor.set(0.5); sp.width = 48; sp.height = 48;
+      sp.anchor.set(0.5); sp.width = 50; sp.height = 50;
       sp.position.set(cx * this.S, cy * this.S);
       this.root.addChild(sp);
       this.crateSpr.push(sp);
     }
+    this.heroSpr = [new Sprite(ctx.atlas.tex("hero_operative_p1")), new Sprite(ctx.atlas.tex("hero_operative_p2"))];
+    for (const h of this.heroSpr) { h.anchor.set(0.5, 0.6); h.width = 56; h.height = 56; this.root.addChild(h); }
     this.badges = [
       new CalloutBadge("1P 你", CYAN, 0xecfeff, 11, true),
       new CalloutBadge("AI 对手", ROSE, 0xffe4e6, 11, true),
@@ -241,37 +252,40 @@ class SuroiDuelGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    // Grasslands terrain
-    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).fill(0x1e3a29).stroke({ color: 0x14532d, width: 3 });
+    // Subtle border over sunlit RTX 5090 meadow backdrop
+    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).stroke({ color: 0x22c55e, width: 3, alpha: 0.35 });
     // Storm circle
     const sr = this.stormR() * this.S;
-    g.circle(9 * this.S, 7 * this.S, sr).stroke({ color: ROSE, width: 4, alpha: 0.85 });
+    g.circle(9 * this.S, 7 * this.S, sr).stroke({ color: ROSE, width: 4.5, alpha: 0.88 });
 
-    // Boulders
+    // Soft shadows under mossy boulders
     for (const [rx, ry] of this.rocks) {
-      g.circle(rx * this.S, ry * this.S, 1.05 * this.S).fill(0x475569).stroke({ color: 0x94a3b8, width: 3 });
+      g.ellipse(rx * this.S, ry * this.S + 26, 46, 18).fill({ color: 0x020617, alpha: 0.45 });
     }
     // Crates
     for (let c = 0; c < this.crates.length; c++) {
       this.crateSpr[c].visible = this.crateHp[c] > 0;
     }
-    // Bullets
+    // Bullets with glowing outer trail
     for (const b of this.bullets) {
-      g.circle(b.x * this.S, b.y * this.S, 4.5).fill(b.own === 0 ? CYAN : GOLD);
+      g.circle(b.x * this.S, b.y * this.S, 7).fill({ color: b.own === 0 ? CYAN : GOLD, alpha: 0.32 });
+      g.circle(b.x * this.S, b.y * this.S, 4).fill(0xffffff);
     }
-    // Agents + gun barrel + HP/Shield bars
+    // Studio Tactical Operatives + laser aim line + HP/Shield bars
     const wNames = ["手枪", "冲锋枪", "狙击枪"];
     for (let i = 0; i < 2; i++) {
       const px = this.pos[i][0] * this.S, py = this.pos[i][1] * this.S;
       const col = i === 0 ? CYAN : ROSE;
-      const gx = px + Math.cos(this.ang[i]) * 26, gy = py + Math.sin(this.ang[i]) * 26;
-      g.moveTo(px, py).lineTo(gx, gy).stroke({ color: 0xe2e8f0, width: 6 });
-      g.circle(px, py, 18).fill(col).stroke({ color: 0x090d16, width: 3 });
-      g.rect(px - 22, py + 22, 44, 5).fill(0x0f172a);
-      g.rect(px - 22, py + 22, 44 * (this.hp[i] / 100), 5).fill(EMERALD);
-      g.rect(px - 22, py + 28, 44 * (this.shield[i] / 50), 3).fill(CYAN);
+      const gx = px + Math.cos(this.ang[i]) * 34, gy = py + Math.sin(this.ang[i]) * 34;
+      g.ellipse(px, py + 17, 18, 8).fill({ color: 0x020617, alpha: 0.5 });
+      g.ellipse(px, py + 17, 21, 9).stroke({ color: col, width: 2.2 });
+      g.moveTo(px, py).lineTo(gx, gy).stroke({ color: col, width: 4, alpha: 0.8 });
+      this.heroSpr[i].position.set(px, py);
+      g.rect(px - 22, py + 24, 44, 5).fill(0x0f172a);
+      g.rect(px - 22, py + 24, 44 * (this.hp[i] / 100), 5).fill(EMERALD);
+      g.rect(px - 22, py + 30, 44 * (this.shield[i] / 50), 3).fill(CYAN);
       this.badges[i].setStyle(`${who(i as 0 | 1, rctx.mode, true, rctx.lang)} [${wNames[this.weapon[i]]}]`, col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 32);
+      this.badges[i].view.position.set(px, py - 36);
     }
   }
 
@@ -350,9 +364,11 @@ class RicochetTanksGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_tank_table", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
     this.tankSpr = [new Sprite(ctx.atlas.tex("battle_tank_p1")), new Sprite(ctx.atlas.tex("battle_tank_p2"))];
-    for (const t of this.tankSpr) { t.anchor.set(0.5); t.width = 58; t.height = 58; this.root.addChild(t); }
+    for (const t of this.tankSpr) { t.anchor.set(0.5); t.width = 62; t.height = 62; this.root.addChild(t); }
     this.badges = [
       new CalloutBadge("1P 蓝坦克", CYAN, 0xecfeff, 11, true),
       new CalloutBadge("AI 红坦克", ROSE, 0xffe4e6, 11, true),
@@ -454,9 +470,10 @@ class RicochetTanksGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).fill(0x272018).stroke({ color: 0x78593c, width: 8 });
+    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).stroke({ color: 0xd6b08c, width: 6, alpha: 0.65 });
     for (const [x0, x1, y0, y1] of this.walls) {
-      g.roundRect(x0 * this.S, y0 * this.S, (x1 - x0) * this.S, (y1 - y0) * this.S, 6).fill(0x78593c).stroke({ color: 0xd6b08c, width: 2.5 });
+      g.roundRect(x0 * this.S + 5, y0 * this.S + 7, (x1 - x0) * this.S, (y1 - y0) * this.S, 6).fill({ color: 0x090604, alpha: 0.48 });
+      g.roundRect(x0 * this.S, y0 * this.S, (x1 - x0) * this.S, (y1 - y0) * this.S, 6).fill(0x78593c).stroke({ color: 0xfde68a, width: 2.5 });
     }
     // Aim dotted preview line for 1P
     const p0x = this.pos[0][0] * this.S, p0y = this.pos[0][1] * this.S;
@@ -534,6 +551,10 @@ class KnightsArchersGame implements ArcadeGameModule {
   private root!: Container;
   private gfx = new Graphics();
   private vfx = new VfxManager();
+  private heroSpr: Sprite[] = [];
+  private foeSpr: Sprite[] = [];
+  private crystalSpr!: Sprite;
+  private ctx!: GameInitContext;
   private badges: CalloutBadge[] = [];
 
   private pos = [[6.2, 6], [9.8, 6]];
@@ -550,8 +571,23 @@ class KnightsArchersGame implements ArcadeGameModule {
   private rumble: [number, number] = [0, 0];
 
   init(ctx: GameInitContext): void {
+    this.ctx = ctx;
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_crystal_court", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
+    this.crystalSpr = new Sprite(ctx.atlas.tex("crystal_core_gold"));
+    this.crystalSpr.anchor.set(0.5); this.crystalSpr.width = 66; this.crystalSpr.height = 66;
+    this.crystalSpr.position.set(8 * this.S, 6 * this.S);
+    this.root.addChild(this.crystalSpr);
+    this.foeSpr = this.spawns.map(() => {
+      const sp = new Sprite(ctx.atlas.tex("monster_goblin"));
+      sp.anchor.set(0.5); sp.width = 48; sp.height = 48;
+      this.root.addChild(sp);
+      return sp;
+    });
+    this.heroSpr = [new Sprite(ctx.atlas.tex("hero_knight_p1")), new Sprite(ctx.atlas.tex("hero_archer_p2"))];
+    for (const h of this.heroSpr) { h.anchor.set(0.5, 0.6); h.width = 58; h.height = 58; this.root.addChild(h); }
     this.badges = [
       new CalloutBadge("1P 🛡️骑士", CYAN, 0xecfeff, 11, true),
       new CalloutBadge("AI 🏹弓手", EMERALD, 0xd1fae5, 11, true),
@@ -672,33 +708,39 @@ class KnightsArchersGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).fill(0x111827).stroke({ color: 0x334155, width: 3 });
-    // Center crystal
-    g.circle(8 * this.S, 6 * this.S, 28).fill({ color: GOLD, alpha: 0.25 }).stroke({ color: GOLD, width: 3 });
-    g.poly([8 * this.S, 6 * this.S - 22, 8 * this.S + 18, 6 * this.S, 8 * this.S, 6 * this.S + 22, 8 * this.S - 18, 6 * this.S]).fill(GOLD);
+    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).stroke({ color: 0xfacc15, width: 2.5, alpha: 0.35 });
+    // Center crystal glow halo
+    g.circle(8 * this.S, 6 * this.S, 36).fill({ color: GOLD, alpha: 0.18 }).stroke({ color: GOLD, width: 2.5, alpha: 0.7 });
 
     // Cleave arc VFX
     if (this.cleaveFlash > 0) {
       const px = this.pos[0][0] * this.S, py = this.pos[0][1] * this.S;
       const a0 = this.ang[0] - 0.85, a1 = this.ang[0] + 0.85;
       g.moveTo(px, py).lineTo(px + Math.cos(a0) * 120, py + Math.sin(a0) * 120)
-        .arc(px, py, 120, a0, a1).lineTo(px, py).fill({ color: CYAN, alpha: 0.32 });
+        .arc(px, py, 120, a0, a1).lineTo(px, py).fill({ color: CYAN, alpha: 0.34 }).stroke({ color: 0xffffff, width: 2 });
     }
-    // Arrows
+    // Glowing Arrows
     for (const a of this.arrows) {
-      g.moveTo(a.x * this.S, a.y * this.S).lineTo(a.x * this.S - a.vx * 1.4, a.y * this.S - a.vy * 1.4).stroke({ color: EMERALD, width: 4 });
+      g.moveTo(a.x * this.S, a.y * this.S).lineTo(a.x * this.S - a.vx * 1.5, a.y * this.S - a.vy * 1.5).stroke({ color: EMERALD, width: 6, alpha: 0.35 });
+      g.moveTo(a.x * this.S, a.y * this.S).lineTo(a.x * this.S - a.vx * 1.5, a.y * this.S - a.vy * 1.5).stroke({ color: 0xffffff, width: 2.5 });
     }
-    // Foes
-    for (const f of this.foes) {
-      g.circle(f.x * this.S, f.y * this.S, 17).fill(f.stag > 0 ? AMBER : ROSE).stroke({ color: f.stag > 0 ? GOLD : 0x090d16, width: 3 });
+    // Studio Monster Sprites (swaps to dizzy gold halo when staggered!)
+    for (let i = 0; i < this.foes.length; i++) {
+      const f = this.foes[i];
+      const sp = this.foeSpr[i];
+      sp.position.set(f.x * this.S, f.y * this.S);
+      sp.texture = this.ctx.atlas.tex(f.stag > 0 ? "monster_stunned" : "monster_goblin");
+      g.ellipse(f.x * this.S, f.y * this.S + 16, 16, 7).fill({ color: 0x020617, alpha: 0.5 });
     }
-    // Heroes
+    // Studio Knight & Archer Sprites
     for (let i = 0; i < 2; i++) {
       const px = this.pos[i][0] * this.S, py = this.pos[i][1] * this.S;
       const col = i === 0 ? CYAN : EMERALD;
-      g.circle(px, py, 19).fill(col).stroke({ color: 0xffffff, width: 3 });
+      g.ellipse(px, py + 18, 20, 8).fill({ color: 0x020617, alpha: 0.55 });
+      g.ellipse(px, py + 18, 23, 10).stroke({ color: col, width: 2.2 });
+      this.heroSpr[i].position.set(px, py);
       this.badges[i].setStyle(`${who(i as 0 | 1, rctx.mode, false, rctx.lang)} ${i === 0 ? "🛡️" : "🏹"}`, col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 32);
+      this.badges[i].view.position.set(px, py - 36);
     }
   }
 

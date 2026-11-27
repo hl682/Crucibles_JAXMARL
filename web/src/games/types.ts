@@ -107,6 +107,14 @@ export interface ThreeHost {
   readonly height: number;
   /** Load a .glb from ./assets/models/<name>.glb. Resolves null if the file is missing. */
   loadGlb(name: string): Promise<THREE.Object3D | null>;
+  /** Load a PBR texture from ./assets/textures/<file>. */
+  loadTexture(file: string, repeatX?: number, repeatY?: number): THREE.Texture;
+  /** Install a rich atmospheric sky dome + fog + studio IBL tint for the current 3D scene. */
+  setSkyPreset(preset: "sky" | "stadium" | "canyon" | "islands"): void;
+  /** Configure subtle UnrealBloom glow intensity. */
+  setBloom(strength: number, threshold?: number): void;
+  /** Trigger micro camera shake on heavy 3D impacts/goals. */
+  addShake(amount: number): void;
   /** Remove every object this module added (called from destroy()). */
   clearScene(): void;
 }

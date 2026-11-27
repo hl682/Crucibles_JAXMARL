@@ -6,6 +6,7 @@
  */
 
 import { Container, Graphics, Text } from "pixi.js";
+import { GlowFilter } from "pixi-filters";
 
 interface Particle {
   gfx: Graphics;
@@ -82,9 +83,18 @@ export class CalloutBadge {
 
 export class VfxManager {
   public readonly container = new Container();
+  private readonly particleLayer = new Container();
+  private readonly labelLayer = new Container();
   private particles: Particle[] = [];
   private labels: FloatingLabel[] = [];
   private shakeMag = 0;
+
+  constructor() {
+    this.particleLayer.filters = [
+      new GlowFilter({ distance: 12, outerStrength: 1.8, innerStrength: 0.3, color: 0xffffff, quality: 0.25 }),
+    ];
+    this.container.addChild(this.particleLayer, this.labelLayer);
+  }
 
   public clear(): void {
     for (const p of this.particles) p.gfx.destroy();
@@ -105,7 +115,7 @@ export class VfxManager {
       const r = 3 + Math.random() * 3.5;
       const g = new Graphics().circle(0, 0, r).fill(color);
       g.position.set(x, y);
-      this.container.addChild(g);
+      this.particleLayer.addChild(g);
       const maxLife = 0.36 + Math.random() * 0.24;
       this.particles.push({
         gfx: g,
@@ -138,7 +148,7 @@ export class VfxManager {
     });
     txt.anchor.set(0.5);
     txt.position.set(x, y);
-    this.container.addChild(txt);
+    this.labelLayer.addChild(txt);
     this.labels.push({
       txt,
       vy: -48,

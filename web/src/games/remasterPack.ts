@@ -69,6 +69,7 @@ class WashwaterBistroGame implements ArcadeGameModule {
   private root!: Container;
   private gfx = new Graphics();
   private spriteLayer = new Container();
+  private heroSpr: Sprite[] = [];
   private vfx = new VfxManager();
   private badges: CalloutBadge[] = [];
   private stationBadges: CalloutBadge[] = [];
@@ -99,7 +100,19 @@ class WashwaterBistroGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_bistro", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.spriteLayer, this.vfx.container);
+    this.heroSpr = [
+      new Sprite(ctx.atlas.tex("hero_chef_p1")),
+      new Sprite(ctx.atlas.tex("hero_chef_p2")),
+    ];
+    for (const h of this.heroSpr) {
+      h.anchor.set(0.5, 0.62);
+      h.width = 62;
+      h.height = 62;
+      this.spriteLayer.addChild(h);
+    }
     this.badges = [
       new CalloutBadge("1P 你", CYAN, 0xecfeff, 11, true),
       new CalloutBadge("AI 队友", ROSE, 0xffe4e6, 11, true),
@@ -245,13 +258,14 @@ class WashwaterBistroGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    // Floor tiles
+    // Subtle translucent kitchen floor tiles over the RTX 5090 bistro backdrop
     for (let y = 0; y < 7; y++) {
       for (let x = 0; x < 9; x++) {
         const edge = x === 0 || x === 8 || y === 0 || y === 6;
         const island = x === 4 && y === 3;
-        const col = edge ? 0x1e293b : island ? 0x334155 : (x + y) % 2 === 0 ? 0x162133 : 0x111a2b;
-        g.roundRect(this.cx(x) - 36, this.cy(y) - 34, 72, 68, 8).fill(col).stroke({ color: 0x26354d, width: 1.2 });
+        const col = edge ? 0x1e293b : island ? 0x451a03 : (x + y) % 2 === 0 ? 0xfef3c7 : 0x0f172a;
+        const alpha = edge ? 0.55 : island ? 0.78 : (x + y) % 2 === 0 ? 0.08 : 0.14;
+        g.roundRect(this.cx(x) - 36, this.cy(y) - 34, 72, 68, 8).fill({ color: col, alpha }).stroke({ color: island ? AMBER : 0xfef3c7, width: island ? 2 : 1, alpha: 0.22 });
       }
     }
     // Pot status ring
@@ -267,7 +281,7 @@ class WashwaterBistroGame implements ArcadeGameModule {
       g.circle(this.cx(4) - 18 + k * 12, this.cy(5) + 26, 5).fill(0x92400e).stroke({ color: AMBER, width: 1.5 });
     }
 
-    // Chefs + held item
+    // Studio Blender Chefs + team rings + held item
     const itemCols = [0, 0x4ade80, 0x22c55e, 0xf8fafc, GOLD];
     const itemLabels = ["", "🥬", "🥗", "🍽️", "🍲"];
     for (let i = 0; i < 2; i++) {
@@ -275,14 +289,15 @@ class WashwaterBistroGame implements ArcadeGameModule {
       const iy = this.prevPos[i][1] + (this.pos[i][1] - this.prevPos[i][1]) * alpha;
       const px = this.cx(ix), py = this.cy(iy);
       const col = i === 0 ? CYAN : ROSE;
-      g.ellipse(px, py + 22, 22, 10).fill({ color: 0x020617, alpha: 0.55 });
-      g.circle(px, py, 22).fill(col).stroke({ color: 0xffffff, width: 3 });
+      g.ellipse(px, py + 20, 22, 9).fill({ color: 0x020617, alpha: 0.55 });
+      g.ellipse(px, py + 20, 25, 11).stroke({ color: col, width: 2.5, alpha: 0.9 });
+      this.heroSpr[i].position.set(px, py);
       if (this.held[i] > 0) {
-        g.circle(px + 18, py - 14, 11).fill(itemCols[this.held[i]]).stroke({ color: 0x090d16, width: 2 });
+        g.circle(px + 20, py - 14, 11).fill(itemCols[this.held[i]]).stroke({ color: 0x090d16, width: 2 });
       }
       const tag = `${whoTag(i as 0 | 1, rctx.mode, false, rctx.lang)} ${itemLabels[this.held[i]]}`.trim();
       this.badges[i].setStyle(tag, col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 34);
+      this.badges[i].view.position.set(px, py - 38);
     }
 
     const zh = rctx.lang === "zh";
@@ -351,6 +366,7 @@ class TwinLockwayGame implements ArcadeGameModule {
   private vfx = new VfxManager();
   private badges: CalloutBadge[] = [];
   private boatSprites: Sprite[] = [];
+  private heroSpr: Sprite[] = [];
   private pos = [[2, 2], [8, 4]];
   private prevPos = [[2, 2], [8, 4]];
   private boatX = [0.8, 9.2];
@@ -369,14 +385,24 @@ class TwinLockwayGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_canal", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
     for (let i = 0; i < 2; i++) {
       const sp = new Sprite(ctx.atlas.tex("canal_boat"));
       sp.anchor.set(0.5);
-      sp.width = 70;
-      sp.height = 50;
+      sp.width = 76;
+      sp.height = 54;
       this.root.addChild(sp);
       this.boatSprites.push(sp);
+    }
+    this.heroSpr = [
+      new Sprite(ctx.atlas.tex("hero_diver_p1")),
+      new Sprite(ctx.atlas.tex("hero_diver_p2")),
+    ];
+    for (const h of this.heroSpr) {
+      h.anchor.set(0.5, 0.62); h.width = 56; h.height = 56;
+      this.root.addChild(h);
     }
     this.badges = [
       new CalloutBadge("1P 北闸长", CYAN, 0xecfeff, 11, true),
@@ -544,9 +570,11 @@ class TwinLockwayGame implements ArcadeGameModule {
       const iy = this.prevPos[i][1] + (this.pos[i][1] - this.prevPos[i][1]) * alpha;
       const px = this.cx(ix), py = this.cy(iy);
       const col = i === 0 ? CYAN : ROSE;
-      g.circle(px, py, 19).fill(col).stroke({ color: 0xffffff, width: 3 });
+      g.ellipse(px, py + 16, 18, 8).fill({ color: 0x020617, alpha: 0.55 });
+      g.ellipse(px, py + 16, 21, 9).stroke({ color: col, width: 2.2 });
+      this.heroSpr[i].position.set(px, py);
       this.badges[i].setStyle(whoTag(i as 0 | 1, rctx.mode, false, rctx.lang), col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 30);
+      this.badges[i].view.position.set(px, py - 34);
     }
   }
 
@@ -608,6 +636,7 @@ class MistCTFGame implements ArcadeGameModule {
   private gfx = new Graphics();
   private vfx = new VfxManager();
   private flagSpr: Sprite[] = [];
+  private heroSpr: Sprite[] = [];
   private badges: CalloutBadge[] = [];
   private readonly home = [[1.5, 4.5], [11.5, 4.5]];
   private readonly pillars = [[4.5, 2.5], [4.5, 6.5], [8.5, 2.5], [8.5, 6.5], [6.5, 4.5]];
@@ -628,9 +657,19 @@ class MistCTFGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_mist_ruins", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
+    for (const [px, py] of this.pillars) {
+      const sp = new Sprite(ctx.atlas.tex("rock_boulder"));
+      sp.anchor.set(0.5); sp.width = 74; sp.height = 74;
+      sp.position.set(this.sx(px), this.sy(py));
+      this.root.addChild(sp);
+    }
     this.flagSpr = [new Sprite(ctx.atlas.tex("flag_cyan")), new Sprite(ctx.atlas.tex("flag_rose"))];
-    for (const f of this.flagSpr) { f.anchor.set(0.5); f.width = 44; f.height = 44; this.root.addChild(f); }
+    for (const f of this.flagSpr) { f.anchor.set(0.5); f.width = 48; f.height = 48; this.root.addChild(f); }
+    this.heroSpr = [new Sprite(ctx.atlas.tex("hero_operative_p1")), new Sprite(ctx.atlas.tex("hero_operative_p2"))];
+    for (const h of this.heroSpr) { h.anchor.set(0.5, 0.6); h.width = 58; h.height = 58; this.root.addChild(h); }
     this.badges = [
       new CalloutBadge("1P 你", CYAN, 0xecfeff, 11, true),
       new CalloutBadge("AI 对手", ROSE, 0xffe4e6, 11, true),
@@ -741,9 +780,9 @@ class MistCTFGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).fill(0x0b1324).stroke({ color: 0x334155, width: 3 });
+    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).stroke({ color: 0x38bdf8, width: 3, alpha: 0.45 });
     // Center divide & bases
-    g.moveTo(this.boardWidth * 0.5, 0).lineTo(this.boardWidth * 0.5, this.boardHeight).stroke({ color: 0x1e293b, width: 2 });
+    g.moveTo(this.boardWidth * 0.5, 0).lineTo(this.boardWidth * 0.5, this.boardHeight).stroke({ color: 0x38bdf8, width: 2, alpha: 0.25 });
     g.circle(this.sx(1.5), this.sy(4.5), 48).fill({ color: CYAN, alpha: 0.16 }).stroke({ color: CYAN, width: 2.5 });
     g.circle(this.sx(11.5), this.sy(4.5), 48).fill({ color: ROSE, alpha: 0.16 }).stroke({ color: ROSE, width: 2.5 });
 
@@ -751,13 +790,14 @@ class MistCTFGame implements ArcadeGameModule {
     const revealAll = rctx.mode !== "solo_ai" || this.flareT[0] > 0;
     const p1x = this.sx(this.pos[0][0]), p1y = this.sy(this.pos[0][1]);
     if (!revealAll) {
-      g.circle(p1x, p1y, 4.2 * 64).fill({ color: 0x13263d, alpha: 0.55 }).stroke({ color: CYAN, width: 1.5, alpha: 0.35 });
+      g.circle(p1x, p1y, 4.2 * 64).fill({ color: 0x22d3ee, alpha: 0.10 }).stroke({ color: CYAN, width: 1.8, alpha: 0.45 });
     } else if (this.flareT[0] > 0) {
-      g.roundRect(4, 4, this.boardWidth - 8, this.boardHeight - 8, 10).stroke({ color: GOLD, width: 3, alpha: 0.65 });
+      g.roundRect(4, 4, this.boardWidth - 8, this.boardHeight - 8, 10).stroke({ color: GOLD, width: 3, alpha: 0.75 });
     }
 
+    // Soft boulder shadows under Blender boulder sprites
     for (const [px, py] of this.pillars) {
-      g.circle(this.sx(px), this.sy(py), 32).fill(0x334155).stroke({ color: 0x64748b, width: 3 });
+      g.ellipse(this.sx(px), this.sy(py) + 18, 30, 12).fill({ color: 0x020617, alpha: 0.5 });
     }
 
     // Flags
@@ -771,12 +811,16 @@ class MistCTFGame implements ArcadeGameModule {
     for (let i = 0; i < 2; i++) {
       const vis = i === 0 || rivalVis;
       this.badges[i].view.visible = vis;
+      this.heroSpr[i].visible = vis;
       if (!vis) continue;
       const px = this.sx(this.pos[i][0]), py = this.sy(this.pos[i][1]);
       const col = i === 0 ? CYAN : ROSE;
-      g.circle(px, py, 20).fill(this.stun[i] > 0 ? 0x94a3b8 : col).stroke({ color: 0xffffff, width: 3 });
+      g.ellipse(px, py + 18, 20, 9).fill({ color: 0x020617, alpha: 0.55 });
+      g.ellipse(px, py + 18, 23, 10).stroke({ color: this.stun[i] > 0 ? GOLD : col, width: 2.5 });
+      this.heroSpr[i].position.set(px, py);
+      this.heroSpr[i].alpha = this.stun[i] > 0 ? 0.55 : 1;
       this.badges[i].setStyle(whoTag(i as 0 | 1, rctx.mode, true, rctx.lang), col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 32);
+      this.badges[i].view.position.set(px, py - 36);
     }
   }
 
@@ -840,6 +884,9 @@ class CavernRescueGame implements ArcadeGameModule {
   private vfx = new VfxManager();
   private badges: CalloutBadge[] = [];
   private o2Spr!: Sprite;
+  private rubbleSpr: Sprite[] = [];
+  private minerSpr: Sprite[] = [];
+  private heroSpr: Sprite[] = [];
 
   private readonly elev = [1, 4];
   private readonly rubblePos = [[4, 2], [4, 6], [7, 4]];
@@ -862,13 +909,30 @@ class CavernRescueGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_cavern", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
     this.o2Spr = new Sprite(ctx.atlas.tex("o2_canister"));
     this.o2Spr.anchor.set(0.5);
-    this.o2Spr.width = 44;
-    this.o2Spr.height = 44;
+    this.o2Spr.width = 48;
+    this.o2Spr.height = 48;
     this.o2Spr.position.set(this.cx(1), this.cy(4));
     this.root.addChild(this.o2Spr);
+
+    this.rubbleSpr = this.rubblePos.map(([rx, ry]) => {
+      const sp = new Sprite(ctx.atlas.tex("rubble_pile"));
+      sp.anchor.set(0.5); sp.width = 62; sp.height = 62; sp.position.set(this.cx(rx), this.cy(ry));
+      this.root.addChild(sp);
+      return sp;
+    });
+    this.minerSpr = this.minerHome.map(() => {
+      const sp = new Sprite(ctx.atlas.tex("stranded_miner"));
+      sp.anchor.set(0.5, 0.6); sp.width = 50; sp.height = 50;
+      this.root.addChild(sp);
+      return sp;
+    });
+    this.heroSpr = [new Sprite(ctx.atlas.tex("hero_diver_p1")), new Sprite(ctx.atlas.tex("hero_diver_p2"))];
+    for (const h of this.heroSpr) { h.anchor.set(0.5, 0.62); h.width = 58; h.height = 58; this.root.addChild(h); }
 
     const bEl = new CalloutBadge("🟢 电梯+补氧区", EMERALD, 0xd1fae5, 10.5, false);
     bEl.view.position.set(this.cx(1.4), this.cy(1.5));
@@ -1000,34 +1064,36 @@ class CavernRescueGame implements ArcadeGameModule {
       for (let x = 0; x < 11; x++) {
         const wall = x === 0 || x === 10 || y === 0 || y === 8;
         const safe = !wall && x <= 2 && Math.abs(y - 4) <= 2;
-        const col = wall ? 0x1e293b : safe ? 0x064e3b : 0x171422;
-        g.roundRect(this.cx(x) - 34, this.cy(y) - 30, 68, 60, 6).fill(col).stroke({ color: safe ? EMERALD : 0x2a243a, width: 1.2 });
+        const col = wall ? 0x0f172a : safe ? 0x059669 : 0x1e1b2e;
+        const alpha = wall ? 0.62 : safe ? 0.28 : 0.14;
+        g.roundRect(this.cx(x) - 34, this.cy(y) - 30, 68, 60, 6).fill({ color: col, alpha }).stroke({ color: safe ? EMERALD : 0x64748b, width: safe ? 1.8 : 1, alpha: safe ? 0.6 : 0.16 });
       }
     }
-    // Rubble walls
+    // Rubble sprites
     for (let r = 0; r < 3; r++) {
-      if (this.rubbleHp[r] <= 0) continue;
-      const [rx, ry] = this.rubblePos[r];
-      g.roundRect(this.cx(rx) - 28, this.cy(ry) - 24, 56, 48, 8).fill(0x9a3412).stroke({ color: AMBER, width: 3 });
+      this.rubbleSpr[r].visible = this.rubbleHp[r] > 0;
     }
-    // Stranded miners
+    // Stranded miner sprites
     for (let m = 0; m < 4; m++) {
-      if (this.minerSaved[m]) continue;
-      const [mx, my] = this.minerPos[m];
-      g.circle(this.cx(mx), this.cy(my), 15).fill(GOLD).stroke({ color: 0x090d16, width: 2.5 });
+      this.minerSpr[m].visible = !this.minerSaved[m];
+      if (!this.minerSaved[m]) {
+        const [mx, my] = this.minerPos[m];
+        this.minerSpr[m].position.set(this.cx(mx), this.cy(my));
+      }
     }
-    // Rescuers + O2 gauge bar
+    // Rescuer sprites + O2 gauge bar
     for (let i = 0; i < 2; i++) {
       const ix = this.prevPos[i][0] + (this.pos[i][0] - this.prevPos[i][0]) * alpha;
       const iy = this.prevPos[i][1] + (this.pos[i][1] - this.prevPos[i][1]) * alpha;
       const px = this.cx(ix), py = this.cy(iy);
       const col = i === 0 ? CYAN : ROSE;
-      g.circle(px, py, 20).fill(col).stroke({ color: 0xffffff, width: 3 });
-      // O2 mini bar
-      g.rect(px - 22, py + 22, 44, 6).fill(0x0f172a);
-      g.rect(px - 22, py + 22, 44 * (this.o2[i] / 100), 6).fill(this.o2[i] < 35 ? ROSE : CYAN);
+      g.ellipse(px, py + 18, 20, 8).fill({ color: 0x020617, alpha: 0.55 });
+      g.ellipse(px, py + 18, 23, 10).stroke({ color: col, width: 2.2 });
+      this.heroSpr[i].position.set(px, py);
+      g.rect(px - 22, py + 24, 44, 6).fill(0x0f172a);
+      g.rect(px - 22, py + 24, 44 * (this.o2[i] / 100), 6).fill(this.o2[i] < 35 ? ROSE : CYAN);
       this.badges[i].setStyle(`${whoTag(i as 0 | 1, rctx.mode, false, rctx.lang)} ${Math.round(this.o2[i])}%`, col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 32);
+      this.badges[i].view.position.set(px, py - 36);
     }
   }
 

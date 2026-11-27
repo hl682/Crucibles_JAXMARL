@@ -1,11 +1,12 @@
 /**
- * Batch 6 Web Pack — 4 True-3D Three.js + Blender .glb Games (25Hz):
- * - sky_sumo_3d (1v1 PvP Shrinking Hex Sky-Platform Mech Brawler — sumo_mech_p1/p2.glb)
- * - robo_soccer_3d (1v1 PvP 3D Rocket-Car Soccer — rocket_car_p1/p2.glb + energy_sphere.glb)
- * - hover_rescue_3d (Co-op 3D Twin-Drone Canyon Reactor Lift — rescue_drone.glb + reactor_core.glb)
- * - voxel_bridge_3d (Co-op 3D Sky-Island Voxel Builder & Payload Escort)
+ * Batch 6 Web Pack — 4 Studio True-3D Three.js + Blender PBR .glb Games (v2.2, 25Hz):
+ * - sky_sumo_3d     (1v1 PvP Floating Golden-Twilight Hex Arena + Samurai Sumo Mechs)
+ * - robo_soccer_3d  (1v1 PvP Cyberpunk Floodlit Stadium + Nitro Rocket Cars + Plasma Ball)
+ * - hover_rescue_3d (Co-op Sunset Red-Rock Canyon + Ducted-Fan Drones + Reactor Core)
+ * - voxel_bridge_3d (Co-op Sunlit Floating Sky-Islands + Architect Bot + Knight + Gold Cart + Slimes + Beacon)
  *
- * Uses the single shared ThreeHost (ctx.three) plus transparent PixiJS overlay callout badges.
+ * Powered by SharedThreeStage: RoomEnvironment IBL, UnrealBloomPass, Sky Domes,
+ * RTX 5090 Cycles PBR floor textures, 12 Blender .glb models, and 3D particle VFX!
  */
 
 import * as THREE from "three";
@@ -31,25 +32,33 @@ const EMERALD = 0x34d399;
 const DT = 0.04;
 const G3 = -22;
 
-function addStudioLights(scene: THREE.Scene, bgHex = 0x070d1a): void {
-  scene.background = new THREE.Color(bgHex);
-  scene.fog = new THREE.FogExp2(bgHex, 0.015);
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.1);
+function addCinematicLights(
+  scene: THREE.Scene,
+  sunCol = 0xfff3d6,
+  sunIntensity = 1.65,
+  skyCol = 0x93c5fd,
+  groundCol = 0x1e293b,
+  rimCol = 0x38bdf8,
+): void {
+  const hemi = new THREE.HemisphereLight(skyCol, groundCol, 0.58);
   scene.add(hemi);
-  const dir = new THREE.DirectionalLight(0xfffbeb, 1.8);
-  dir.position.set(10, 18, 12);
+
+  const dir = new THREE.DirectionalLight(sunCol, sunIntensity);
+  dir.position.set(12, 20, 14);
   dir.castShadow = true;
-  dir.shadow.mapSize.set(1024, 1024);
+  dir.shadow.mapSize.set(2048, 2048);
+  dir.shadow.bias = -0.0008;
   dir.shadow.camera.near = 2;
-  dir.shadow.camera.far = 55;
-  const d = 16;
+  dir.shadow.camera.far = 65;
+  const d = 18;
   dir.shadow.camera.left = -d;
   dir.shadow.camera.right = d;
   dir.shadow.camera.top = d;
   dir.shadow.camera.bottom = -d;
   scene.add(dir);
-  const rim = new THREE.DirectionalLight(0x38bdf8, 0.7);
-  rim.position.set(-12, 8, -10);
+
+  const rim = new THREE.DirectionalLight(rimCol, 0.55);
+  rim.position.set(-14, 10, -12);
   scene.add(rim);
 }
 
@@ -79,6 +88,63 @@ function attachGlbOrFallback(
   });
 }
 
+function makeContactShadow(radius = 0.8): THREE.Mesh {
+  const m = new THREE.Mesh(
+    new THREE.CircleGeometry(radius, 24),
+    new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.42, depthWrite: false }),
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.03;
+  return m;
+}
+
+class SparkSystem3D {
+  private items: Array<{ mesh: THREE.Mesh; vx: number; vy: number; vz: number; life: number; maxLife: number }> = [];
+  private readonly geo = new THREE.IcosahedronGeometry(0.14, 0);
+
+  burst(scene: THREE.Scene, x: number, y: number, z: number, color: number, count = 14, speed = 8): void {
+    const mat = new THREE.MeshBasicMaterial({ color });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(this.geo, mat);
+      m.position.set(x, y, z);
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const spd = speed * (0.4 + Math.random() * 0.8);
+      scene.add(m);
+      this.items.push({
+        mesh: m,
+        vx: Math.cos(ang) * spd,
+        vy: 2.5 + Math.random() * speed * 0.65,
+        vz: Math.sin(ang) * spd,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+      });
+    }
+  }
+
+  update(scene: THREE.Scene, dt: number): void {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const p = this.items[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        scene.remove(p.mesh);
+        this.items.splice(i, 1);
+        continue;
+      }
+      p.vy -= 18 * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      const s = Math.max(0.05, p.life / p.maxLife);
+      p.mesh.scale.setScalar(s);
+    }
+  }
+
+  clear(scene: THREE.Scene): void {
+    for (const p of this.items) scene.remove(p.mesh);
+    this.items = [];
+  }
+}
+
 function who(idx: 0 | 1, mode: PlayMode, pvp: boolean, lang: Lang): string {
   const zh = lang === "zh";
   if (mode === "ai_duo") return idx === 0 ? "AI-1" : "AI-2";
@@ -88,7 +154,7 @@ function who(idx: 0 | 1, mode: PlayMode, pvp: boolean, lang: Lang): string {
 }
 
 // ============================================================================
-// 1. sky_sumo_3d (1v1 PvP 3D Shrinking Sky-Ring Mech Brawler)
+// 1. sky_sumo_3d (1v1 PvP Floating Twilight Sky-Ring Samurai Mech Brawler)
 // ============================================================================
 class SkySumo3DGame implements ArcadeGameModule {
   id = "sky_sumo_3d";
@@ -101,8 +167,8 @@ class SkySumo3DGame implements ArcadeGameModule {
 
   titleZh = "云端相扑 3D · Three.js 机甲";
   titleEn = "Sky Sumo 3D · Three.js Mechs";
-  descZh = "真 3D Three.js + Blender 机甲模型！在不断缩小的浮空六角擂台上冲撞、跳跃震荡，把红方机甲轰下云海！";
-  descEn = "True-3D Three.js + Blender GLB Mech Brawler! Jump and charge-dash on a shrinking floating sky hex-ring to knock your rival off!";
+  descZh = "真 3D Three.js + Blender 武士机甲 + 光追倒角材质 + Bloom 泛光！在缩小的浮空云海擂台撞飞红方机甲！";
+  descEn = "True-3D Three.js + Blender GLB Samurai Mechs + Bloom! Jump and dash-slam on a shrinking twilight cloud-sea hex arena!";
   missionZh = "玩法：WASD 3D 走位，按【空格/左键】释放冲刺撞击将红方机甲顶下擂台(+30)，按【Shift/右键】凌空跳跃躲避冲击！先打落 5 次或高分获胜！";
   missionEn = "Move in 3D with WASD, press [Space/Click] for a Charge Dash knockback (+30 Ring-Out), press [Shift/R-Click] to jump! First to 5 KOs wins!";
   controlsZh = '<span><kbd>WASD</kbd>/<kbd>🎮左摇杆</kbd> 3D移动</span><span><kbd>Space</kbd>/<kbd>左键</kbd>/<kbd>🎮A</kbd> 冲撞震荡</span><span><kbd>Shift</kbd>/<kbd>右键</kbd>/<kbd>🎮B</kbd> 跳跃</span>';
@@ -111,12 +177,16 @@ class SkySumo3DGame implements ArcadeGameModule {
   private root!: Container;
   private three!: ThreeHost;
   private vfx = new VfxManager();
+  private sparks = new SparkSystem3D();
   private badges: CalloutBadge[] = [];
   private mechs: THREE.Group[] = [];
-  private platform!: THREE.Mesh;
-  private ringRim!: THREE.Mesh;
+  private shadows: THREE.Mesh[] = [];
+  private platformGrp!: THREE.Group;
+  private clouds: THREE.Mesh[] = [];
+  private shockwave!: THREE.Mesh;
+  private shockLife = 0;
 
-  private pos = [[-2.6, 0, 0], [2.6, 0, 0]]; // [x, y_plane, z_up]
+  private pos = [[-2.6, 0, 0], [2.6, 0, 0]];
   private vel = [[0, 0, 0], [0, 0, 0]];
   private dashCd = [0, 0];
   private ringOuts = [0, 0];
@@ -124,6 +194,7 @@ class SkySumo3DGame implements ArcadeGameModule {
   private stepCount = 0;
   private maxSteps = 1200;
   private rumble: [number, number] = [0, 0];
+  private elapsed = 0;
 
   private ringR(): number { return Math.max(4.2, 7.6 - 3.4 * (this.stepCount / this.maxSteps)); }
 
@@ -142,49 +213,90 @@ class SkySumo3DGame implements ArcadeGameModule {
 
   private build3D(): void {
     this.three.clearScene();
-    addStudioLights(this.three.scene, 0x071226);
-    this.three.camera.position.set(0, 12.5, 13.5);
-    this.three.camera.lookAt(0, 0, 0);
+    this.three.setSkyPreset("sky");
+    this.three.setBloom(0.28, 1.08);
+    addCinematicLights(this.three.scene, 0xffe4b8, 1.55, 0x7dd3fc, 0x1e1b4b, 0x38bdf8);
+    this.three.camera.position.set(0, 11.5, 13.8);
+    this.three.camera.lookAt(0, 0.3, 0);
 
-    // Floating hexagonal sky platform
-    const geo = new THREE.CylinderGeometry(7.6, 6.8, 0.9, 6);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.4 });
-    this.platform = new THREE.Mesh(geo, mat);
-    this.platform.position.set(0, -0.45, 0);
-    this.platform.receiveShadow = true;
-    this.three.scene.add(this.platform);
+    // Floating multi-tier hexagonal Dohyo platform with RTX 5090 Cycles titanium circuit deck texture
+    this.platformGrp = new THREE.Group();
+    const deckTex = this.three.loadTexture("tex_sumo_deck.jpg");
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0x263248, metalness: 0.72, roughness: 0.30 });
+    const topMat = new THREE.MeshStandardMaterial({ map: deckTex, metalness: 0.42, roughness: 0.42 });
+    const plat = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 6.4, 1.1, 6), [sideMat, topMat, sideMat]);
+    plat.position.y = -0.55;
+    plat.receiveShadow = true;
+    this.platformGrp.add(plat);
 
-    const rimGeo = new THREE.TorusGeometry(7.6, 0.16, 10, 6);
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.8 });
-    this.ringRim = new THREE.Mesh(rimGeo, rimMat);
-    this.ringRim.rotation.x = Math.PI / 2;
-    this.ringRim.rotation.z = Math.PI / 6;
-    this.ringRim.position.y = 0.05;
-    this.three.scene.add(this.ringRim);
+    // Glowing bottom anti-grav core + golden rim trim
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(7.65, 0.16, 12, 6),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.55, metalness: 0.5, roughness: 0.2 }),
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.rotation.z = Math.PI / 6;
+    rim.position.y = 0.04;
+    this.platformGrp.add(rim);
 
-    // Distant floating cloud pillars for depth parallax
-    for (let i = 0; i < 10; i++) {
-      const ang = (i / 10) * Math.PI * 2;
-      const col = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.1, 0.6, 5, 6),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 }),
-      );
-      col.position.set(Math.cos(ang) * 16, -6 + (i % 3) * 1.4, Math.sin(ang) * 16);
-      this.three.scene.add(col);
+    const underCore = new THREE.Mesh(
+      new THREE.ConeGeometry(4.2, 2.6, 6),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x0284c7, emissiveIntensity: 0.9, metalness: 0.75, roughness: 0.3 }),
+    );
+    underCore.rotation.x = Math.PI;
+    underCore.position.y = -2.3;
+    this.platformGrp.add(underCore);
+    this.three.scene.add(this.platformGrp);
+
+    // Expanding 3D shockwave ring on mech slams
+    this.shockwave = new THREE.Mesh(
+      new THREE.RingGeometry(0.4, 0.85, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.0 }),
+    );
+    this.shockwave.rotation.x = -Math.PI / 2;
+    this.shockwave.position.y = 0.12;
+    this.three.scene.add(this.shockwave);
+
+    // Soft twilight slate-mauve clouds & distant monoliths (never blown-out white)
+    this.clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0x3a496e, roughness: 0.95, metalness: 0.0, transparent: true, opacity: 0.52 });
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const dist = 12 + (i % 3) * 4.5;
+      const cl = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2 + (i % 3) * 0.7, 2), cloudMat);
+      cl.scale.set(1.8, 0.52, 1.3);
+      cl.position.set(Math.cos(ang) * dist, -4.8 - (i % 3) * 1.1, Math.sin(ang) * dist);
+      this.three.scene.add(cl);
+      this.clouds.push(cl);
+    }
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x3b4d71, metalness: 0.55, roughness: 0.42 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 1.5 });
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + 0.3;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.55, 6.5, 6), pillarMat);
+      col.position.set(Math.cos(ang) * 15.5, -3.5 + (i % 2) * 1.8, Math.sin(ang) * 15.5);
+      const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), capMat);
+      cap.position.set(col.position.x, col.position.y + 4.1, col.position.z);
+      this.three.scene.add(col, cap);
     }
 
     this.mechs = [];
+    this.shadows = [];
     for (let i = 0; i < 2; i++) {
       const grp = new THREE.Group();
       const fb = new THREE.Mesh(
         new THREE.CapsuleGeometry(0.48, 0.75, 8, 12),
-        new THREE.MeshStandardMaterial({ color: i === 0 ? CYAN : ROSE, metalness: 0.5, roughness: 0.3 }),
+        new THREE.MeshStandardMaterial({ color: i === 0 ? CYAN : ROSE, metalness: 0.65, roughness: 0.25 }),
       );
       fb.position.y = 0.75;
       fb.castShadow = true;
       this.three.scene.add(grp);
-      attachGlbOrFallback(this.three, grp, i === 0 ? "sumo_mech_p1" : "sumo_mech_p2", 1.15, fb);
+      attachGlbOrFallback(this.three, grp, i === 0 ? "sumo_mech_p1" : "sumo_mech_p2", 1.25, fb);
       this.mechs.push(grp);
+
+      const sh = makeContactShadow(0.95);
+      this.three.scene.add(sh);
+      this.shadows.push(sh);
     }
   }
 
@@ -195,7 +307,9 @@ class SkySumo3DGame implements ArcadeGameModule {
     this.ringOuts = [0, 0];
     this.score = [0, 0];
     this.stepCount = 0;
+    this.shockLife = 0;
     this.vfx.clear();
+    this.sparks.clear(this.three.scene);
   }
 
   step(p0: PlayerInput, p1: PlayerInput): void {
@@ -219,13 +333,14 @@ class SkySumo3DGame implements ArcadeGameModule {
       if ((inputs[i].primary || inputs[i].primaryPressed) && this.dashCd[i] === 0) {
         dashed[i] = true;
         const foe = 1 - i;
-        let dx = len > 0.15 ? inputs[i].moveX : this.pos[foe][0] - this.pos[i][0];
-        let dy = len > 0.15 ? inputs[i].moveY : this.pos[foe][1] - this.pos[i][1];
+        const dx = len > 0.15 ? inputs[i].moveX : this.pos[foe][0] - this.pos[i][0];
+        const dy = len > 0.15 ? inputs[i].moveY : this.pos[foe][1] - this.pos[i][1];
         const d = Math.hypot(dx, dy) || 1;
         this.vel[i][0] += (dx / d) * 9.5;
         this.vel[i][1] += (dy / d) * 9.5;
         this.dashCd[i] = 22;
         sfx.laser();
+        this.sparks.burst(this.three.scene, this.pos[i][0], this.pos[i][2] + 0.7, this.pos[i][1], i === 0 ? CYAN : ROSE, 10, 6);
       }
 
       this.pos[i][0] += this.vel[i][0] * DT;
@@ -237,7 +352,6 @@ class SkySumo3DGame implements ArcadeGameModule {
       }
     }
 
-    // 3D Mech collision + sumo knockback
     const dx = this.pos[1][0] - this.pos[0][0], dy = this.pos[1][1] - this.pos[0][1], dz = this.pos[1][2] - this.pos[0][2];
     const d3 = Math.hypot(dx, dy, dz) || 0.01;
     if (d3 < 1.35) {
@@ -251,6 +365,12 @@ class SkySumo3DGame implements ArcadeGameModule {
       this.pos[0][0] -= nx * 0.35; this.pos[0][1] -= ny * 0.35;
       this.pos[1][0] += nx * 0.35; this.pos[1][1] += ny * 0.35;
       this.rumble = [0.6, 0.6]; sfx.explosion();
+      const mx = (this.pos[0][0] + this.pos[1][0]) * 0.5;
+      const mz = (this.pos[0][1] + this.pos[1][1]) * 0.5;
+      this.shockwave.position.set(mx, 0.14, mz);
+      this.shockLife = 1.0;
+      this.sparks.burst(this.three.scene, mx, 1.0, mz, GOLD, 18, 9);
+      this.three.addShake(0.45);
     }
 
     for (let i = 0; i < 2; i++) {
@@ -260,6 +380,8 @@ class SkySumo3DGame implements ArcadeGameModule {
         this.pos[i] = [i === 0 ? -2.4 : 2.4, 0, 0.8];
         this.vel[i] = [0, 0, 0];
         this.rumble = [0.8, 0.8]; sfx.deliver(3);
+        this.three.addShake(0.6);
+        this.vfx.popup(this.boardWidth * 0.5, 110, win === 0 ? "⚡ RING OUT! +30" : "💥 RIVAL KO!", win === 0 ? CYAN : ROSE, 22);
       }
     }
     this.stepCount += 1;
@@ -281,18 +403,35 @@ class SkySumo3DGame implements ArcadeGameModule {
   }
 
   render(_alpha: number, dtSec: number, rctx: RenderContext): void {
+    this.elapsed += dtSec;
     this.vfx.update(dtSec);
+    this.sparks.update(this.three.scene, dtSec);
     const scale = this.ringR() / 7.6;
-    this.platform.scale.set(scale, 1, scale);
-    this.ringRim.scale.set(scale, scale, 1);
+    this.platformGrp.scale.set(scale, 1, scale);
+
+    for (let c = 0; c < this.clouds.length; c++) {
+      this.clouds[c].position.y += Math.sin(this.elapsed * 0.7 + c) * 0.004;
+    }
+    if (this.shockLife > 0) {
+      this.shockLife = Math.max(0, this.shockLife - dtSec * 2.8);
+      const s = 1 + (1 - this.shockLife) * 4.5;
+      this.shockwave.scale.setScalar(s);
+      (this.shockwave.material as THREE.MeshBasicMaterial).opacity = this.shockLife * 0.85;
+    }
 
     for (let i = 0; i < 2; i++) {
       const m = this.mechs[i];
       m.position.set(this.pos[i][0], this.pos[i][2], this.pos[i][1]);
-      if (Math.hypot(this.vel[i][0], this.vel[i][1]) > 0.4) {
-        m.rotation.y = Math.atan2(this.vel[i][0], this.vel[i][1]);
-      }
-      const [sx, sy] = projectToScreen(new THREE.Vector3(this.pos[i][0], this.pos[i][2] + 1.8, this.pos[i][1]), this.three.camera, this.boardWidth, this.boardHeight);
+      const spd = Math.hypot(this.vel[i][0], this.vel[i][1]);
+      if (spd > 0.4) m.rotation.y = Math.atan2(this.vel[i][0], this.vel[i][1]);
+      m.rotation.x = Math.min(0.24, spd * 0.025);
+
+      const onRing = Math.hypot(this.pos[i][0], this.pos[i][1]) <= this.ringR();
+      this.shadows[i].visible = onRing && this.pos[i][2] >= -0.2;
+      this.shadows[i].position.set(this.pos[i][0], 0.04, this.pos[i][1]);
+      this.shadows[i].scale.setScalar(Math.max(0.45, 1 - this.pos[i][2] * 0.14));
+
+      const [sx, sy] = projectToScreen(new THREE.Vector3(this.pos[i][0], this.pos[i][2] + 2.15, this.pos[i][1]), this.three.camera, this.boardWidth, this.boardHeight);
       this.badges[i].setStyle(who(i as 0 | 1, rctx.mode, true, rctx.lang), i === 0 ? CYAN : ROSE, 0xf8fafc);
       this.badges[i].view.position.set(sx, sy);
     }
@@ -332,7 +471,7 @@ class SkySumo3DGame implements ArcadeGameModule {
 }
 
 // ============================================================================
-// 2. robo_soccer_3d (1v1 PvP 3D Rocket-Car Soccer)
+// 2. robo_soccer_3d (1v1 PvP Floodlit Cyber-Stadium Rocket-Car Soccer)
 // ============================================================================
 class RoboSoccer3DGame implements ArcadeGameModule {
   id = "robo_soccer_3d";
@@ -345,8 +484,8 @@ class RoboSoccer3DGame implements ArcadeGameModule {
 
   titleZh = "火箭车足球 3D · Three.js 球场";
   titleEn = "Robo Soccer 3D · Rocket League";
-  descZh = "Three.js 3D 火箭车足球！喷氮气加速、凌空头球暴扣 3D 弹跳能量球，轰穿红方球门！";
-  descEn = "True-3D Rocket-Car Soccer! Nitro boost and jump-header the 3D bouncing energy sphere into your rival's goal!";
+  descZh = "Three.js 3D 霓虹灯光球场 + Blender 火箭战车！喷氮气加速、凌空暴扣发光能量球轰穿红方球门！";
+  descEn = "True-3D Floodlit Cyber Stadium! Nitro boost and jump-volley the glowing energy sphere with Blender rocket battle-cars!";
   missionZh = "玩法：WASD 驾驶蓝色火箭车，按住【空格/左键】氮气加速，按【Shift/右键】凌空跃起头球暴射！把发光3D能量球撞进右侧红色球门(+30)！";
   missionEn = "Drive Blue Rocket Car with WASD, hold [Space/Click] for Nitro Boost, press [Shift/R-Click] to jump-volley the 3D Energy Sphere into the Right Goal!";
   controlsZh = '<span><kbd>WASD</kbd>/<kbd>🎮左摇杆</kbd> 驾驶</span><span><kbd>Space</kbd>/<kbd>左键</kbd>/<kbd>🎮RT</kbd> 氮气加速</span><span><kbd>Shift</kbd>/<kbd>右键</kbd>/<kbd>🎮A</kbd> 凌空跳跃</span>';
@@ -355,9 +494,11 @@ class RoboSoccer3DGame implements ArcadeGameModule {
   private root!: Container;
   private three!: ThreeHost;
   private vfx = new VfxManager();
+  private sparks = new SparkSystem3D();
   private badges: CalloutBadge[] = [];
   private cars: THREE.Group[] = [];
   private ballGrp!: THREE.Group;
+  private ballShadow!: THREE.Mesh;
 
   private pos = [[-6.5, 0, 0], [6.5, 0, 0]];
   private vel = [[0, 0, 0], [0, 0, 0]];
@@ -384,57 +525,92 @@ class RoboSoccer3DGame implements ArcadeGameModule {
 
   private build3D(): void {
     this.three.clearScene();
-    addStudioLights(this.three.scene, 0x061322);
-    this.three.camera.position.set(0, 15.5, 16.5);
-    this.three.camera.lookAt(0, 0, 0);
+    this.three.setSkyPreset("stadium");
+    this.three.setBloom(0.30, 1.08);
+    addCinematicLights(this.three.scene, 0xf8fafc, 1.55, 0x7dd3fc, 0x0f2922, 0xfb7185);
+    this.three.camera.position.set(0, 14.8, 16.2);
+    this.three.camera.lookAt(0, 0.4, 0);
 
-    // Pitch floor
+    // Mowed Cycles PBR stadium turf floor
+    const turfTex = this.three.loadTexture("tex_soccer_turf.jpg");
     const pitch = new THREE.Mesh(
-      new THREE.BoxGeometry(22, 0.5, 14),
-      new THREE.MeshStandardMaterial({ color: 0x0f3b2e, roughness: 0.75 }),
+      new THREE.BoxGeometry(22.4, 0.6, 14.4),
+      [
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 }),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 }),
+        new THREE.MeshStandardMaterial({ map: turfTex, roughness: 0.72, metalness: 0.08 }),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a }),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 }),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 }),
+      ],
     );
-    pitch.position.y = -0.25;
+    pitch.position.y = -0.3;
     pitch.receiveShadow = true;
     this.three.scene.add(pitch);
 
-    // Center line & glowing goal frames
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 13.8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-    line.position.y = 0.02;
-    this.three.scene.add(line);
+    // Translucent neon arena side glass barriers + corner floodlight towers
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, roughness: 0.1, metalness: 0.2 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.6 });
+    for (const sz of [-7.1, 7.1]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(22.2, 1.3, 0.12), glassMat);
+      wall.position.set(0, 0.65, sz);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(22.2, 0.12, 0.16), railMat);
+      rail.position.set(0, 1.3, sz);
+      this.three.scene.add(wall, rail);
+    }
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.25 });
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 2.8 });
+    for (const sx of [-11.6, 11.6]) {
+      for (const sz of [-7.6, 7.6]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 7.5, 8), towerMat);
+        pole.position.set(sx, 3.75, sz);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.6), lampMat);
+        lamp.position.set(sx * 0.96, 7.5, sz * 0.96);
+        lamp.lookAt(0, 0, 0);
+        this.three.scene.add(pole, lamp);
+      }
+    }
 
     const makeGoal = (x: number, col: number) => {
-      const m = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8 });
-      const top = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 5.4), m);
+      const m = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.0, metalness: 0.5, roughness: 0.2 });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 5.5), m);
       top.position.set(x, 3.6, 0);
-      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.6, 0.25), m);
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.6, 0.28), m);
       p1.position.set(x, 1.8, -2.6);
       const p2 = p1.clone(); p2.position.z = 2.6;
-      this.three.scene.add(top, p1, p2);
+      const net = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 3.5, 5.2),
+        new THREE.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: 0.35 }),
+      );
+      net.position.set(x + Math.sign(x) * 0.7, 1.75, 0);
+      this.three.scene.add(top, p1, p2, net);
     };
-    makeGoal(-11, CYAN);
-    makeGoal(11, ROSE);
+    makeGoal(-11.1, CYAN);
+    makeGoal(11.1, ROSE);
 
-    // Cars + 3D Energy Sphere
     this.cars = [];
     for (let i = 0; i < 2; i++) {
       const grp = new THREE.Group();
       const fb = new THREE.Mesh(
         new THREE.BoxGeometry(1.5, 0.55, 0.9),
-        new THREE.MeshStandardMaterial({ color: i === 0 ? CYAN : ROSE, metalness: 0.65, roughness: 0.25 }),
+        new THREE.MeshStandardMaterial({ color: i === 0 ? CYAN : ROSE, metalness: 0.72, roughness: 0.2 }),
       );
       fb.position.y = 0.35; fb.castShadow = true;
       this.three.scene.add(grp);
-      attachGlbOrFallback(this.three, grp, i === 0 ? "rocket_car_p1" : "rocket_car_p2", 1.1, fb);
+      attachGlbOrFallback(this.three, grp, i === 0 ? "rocket_car_p1" : "rocket_car_p2", 1.18, fb);
       this.cars.push(grp);
     }
+
     this.ballGrp = new THREE.Group();
     const bFb = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.85, 2),
-      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.5, metalness: 0.4, roughness: 0.2 }),
+      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.2, metalness: 0.5, roughness: 0.2 }),
     );
     bFb.castShadow = true;
     this.three.scene.add(this.ballGrp);
-    attachGlbOrFallback(this.three, this.ballGrp, "energy_sphere", 1.0, bFb);
+    attachGlbOrFallback(this.three, this.ballGrp, "energy_sphere", 1.05, bFb);
+    this.ballShadow = makeContactShadow(0.9);
+    this.three.scene.add(this.ballShadow);
   }
 
   restart(): void {
@@ -446,6 +622,7 @@ class RoboSoccer3DGame implements ArcadeGameModule {
     this.goals = [0, 0];
     this.stepCount = 0;
     this.vfx.clear();
+    this.sparks.clear(this.three.scene);
   }
 
   step(p0: PlayerInput, p1: PlayerInput): void {
@@ -465,6 +642,9 @@ class RoboSoccer3DGame implements ArcadeGameModule {
       this.pos[i][1] = Math.max(-6.2, Math.min(6.2, this.pos[i][1] + this.vel[i][1] * DT));
       this.pos[i][2] = Math.max(0, this.pos[i][2] + this.vel[i][2] * DT);
       if (this.pos[i][2] <= 0) this.vel[i][2] = Math.max(0, this.vel[i][2]);
+      if (bst[i] && this.stepCount % 2 === 0) {
+        this.sparks.burst(this.three.scene, this.pos[i][0], this.pos[i][2] + 0.4, this.pos[i][1], i === 0 ? CYAN : 0xf97316, 2, 3);
+      }
     }
 
     this.bVel[0] *= 0.992; this.bVel[1] *= 0.992; this.bVel[2] = this.bVel[2] * 0.992 + G3 * 0.65 * DT;
@@ -481,14 +661,23 @@ class RoboSoccer3DGame implements ArcadeGameModule {
         this.bVel[1] = (dy / d) * kick + this.vel[i][1] * 0.65;
         this.bVel[2] = (dz / d) * kick + 2.6;
         this.rumble[i] = 0.4; sfx.switchFlip();
+        this.sparks.burst(this.three.scene, this.bPos[0], this.bPos[2], this.bPos[1], GOLD, 10, 7);
       }
     }
 
     const inMouth = Math.abs(this.bPos[1]) < 2.6 && this.bPos[2] < 3.6;
     if (this.bPos[0] > 10.15 && inMouth) {
-      this.goals[0] += 1; this.resetKickoff(); this.rumble = [0.8, 0.8]; sfx.deliver(3);
+      this.goals[0] += 1;
+      this.sparks.burst(this.three.scene, 10.5, 1.8, 0, CYAN, 28, 12);
+      this.three.addShake(0.65);
+      this.vfx.popup(this.boardWidth * 0.5, 110, "⚽ GOAL! 蓝队破门!", CYAN, 24);
+      this.resetKickoff(); this.rumble = [0.8, 0.8]; sfx.deliver(3);
     } else if (this.bPos[0] < -10.15 && inMouth) {
-      this.goals[1] += 1; this.resetKickoff(); this.rumble = [0.8, 0.8]; sfx.explosion();
+      this.goals[1] += 1;
+      this.sparks.burst(this.three.scene, -10.5, 1.8, 0, ROSE, 28, 12);
+      this.three.addShake(0.65);
+      this.vfx.popup(this.boardWidth * 0.5, 110, "⚽ RED GOAL!", ROSE, 24);
+      this.resetKickoff(); this.rumble = [0.8, 0.8]; sfx.explosion();
     } else if (Math.abs(this.bPos[0]) > 10.15) {
       this.bPos[0] = Math.sign(this.bPos[0]) * 10.15; this.bVel[0] *= -0.85;
     }
@@ -519,15 +708,19 @@ class RoboSoccer3DGame implements ArcadeGameModule {
 
   render(_alpha: number, dtSec: number, rctx: RenderContext): void {
     this.vfx.update(dtSec);
+    this.sparks.update(this.three.scene, dtSec);
     this.ballGrp.position.set(this.bPos[0], this.bPos[2], this.bPos[1]);
     this.ballGrp.rotation.x += this.bVel[1] * dtSec * 0.5;
     this.ballGrp.rotation.z -= this.bVel[0] * dtSec * 0.5;
+    this.ballShadow.position.set(this.bPos[0], 0.04, this.bPos[1]);
+    this.ballShadow.scale.setScalar(Math.max(0.4, 1.15 - this.bPos[2] * 0.1));
+
     for (let i = 0; i < 2; i++) {
       this.cars[i].position.set(this.pos[i][0], this.pos[i][2], this.pos[i][1]);
       if (Math.hypot(this.vel[i][0], this.vel[i][1]) > 0.5) {
         this.cars[i].rotation.y = Math.atan2(-this.vel[i][1], this.vel[i][0]);
       }
-      const [sx, sy] = projectToScreen(new THREE.Vector3(this.pos[i][0], this.pos[i][2] + 1.5, this.pos[i][1]), this.three.camera, this.boardWidth, this.boardHeight);
+      const [sx, sy] = projectToScreen(new THREE.Vector3(this.pos[i][0], this.pos[i][2] + 1.65, this.pos[i][1]), this.three.camera, this.boardWidth, this.boardHeight);
       this.badges[i].setStyle(who(i as 0 | 1, rctx.mode, true, rctx.lang), i === 0 ? CYAN : ROSE, 0xf8fafc);
       this.badges[i].view.position.set(sx, sy);
     }
@@ -567,7 +760,7 @@ class RoboSoccer3DGame implements ArcadeGameModule {
 }
 
 // ============================================================================
-// 3. hover_rescue_3d (Co-op 3D Twin-Drone Canyon Reactor Lift)
+// 3. hover_rescue_3d (Co-op Sunset Canyon Twin-Drone Reactor Lift)
 // ============================================================================
 class HoverRescue3DGame implements ArcadeGameModule {
   id = "hover_rescue_3d";
@@ -580,8 +773,8 @@ class HoverRescue3DGame implements ArcadeGameModule {
 
   titleZh = "悬浮吊运 3D · 双机越峡谷";
   titleEn = "Hover Rescue 3D · Twin Drone Lift";
-  descZh = "Three.js 真 3D 双无人机协作吊运！同步拉升高度(Z轴)并开启绞盘光束，把重型反应堆吊越中央峡谷绝壁！";
-  descEn = "True-3D Co-op Twin-Drone Crane! Sync altitude (Z) and fire dual winch beams to lift heavy reactor pods over the 3D canyon wall!";
+  descZh = "Three.js 真 3D 落日红岩峡谷双机协作吊运！同步爬升并开启 3D 磁力光束，把发光反应堆吊越绝壁！";
+  descEn = "True-3D Sunset Canyon Co-op! Sync altitude and lock twin 3D winch beams to lift glowing reactor pods over the cliff!";
   missionZh = "玩法：WASD水平飞行，【Shift/Q】上升、【E/右键】下降，靠近橙色反应堆按住【空格/左键】挂钩！必须双机同时挂钩才能吊越中央高墙送至右侧绿色停机坪(+45)！";
   missionEn = "WASD fly XY, [Shift/Q] rise, [R-Click] descend, hold [Space/Click] near the glowing Reactor Core to tether! Both drones lift it over the wall onto the green pad (+45)!";
   controlsZh = '<span><kbd>WASD</kbd>/<kbd>🎮左摇杆</kbd> 水平飞</span><span><kbd>Shift</kbd>/<kbd>Q</kbd> 爬升</span><span><kbd>右键</kbd> 下降</span><span><kbd>Space</kbd>/<kbd>左键</kbd>/<kbd>🎮A</kbd> 磁力绞盘</span>';
@@ -591,8 +784,10 @@ class HoverRescue3DGame implements ArcadeGameModule {
   private three!: ThreeHost;
   private gfx = new Graphics();
   private vfx = new VfxManager();
+  private sparks = new SparkSystem3D();
   private badges: CalloutBadge[] = [];
   private drones: THREE.Group[] = [];
+  private beams: THREE.Mesh[] = [];
   private podGrp!: THREE.Group;
 
   private pos = [[2.2, 3.2, 3.2], [3.4, 6.8, 3.2]];
@@ -621,34 +816,74 @@ class HoverRescue3DGame implements ArcadeGameModule {
 
   private build3D(): void {
     this.three.clearScene();
-    addStudioLights(this.three.scene, 0x0b1224);
-    this.three.camera.position.set(8, 12, 16);
+    this.three.setSkyPreset("canyon");
+    this.three.setBloom(0.28, 1.08);
+    addCinematicLights(this.three.scene, 0xffd7a8, 1.60, 0xfde68a, 0x451a03, 0x38bdf8);
+    this.three.camera.position.set(8, 12.2, 16.4);
     this.three.camera.lookAt(8, 2.2, 5);
 
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(18, 0.5, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }));
-    floor.position.set(8, -0.25, 5); floor.receiveShadow = true;
+    const floorTex = this.three.loadTexture("tex_canyon_deck.jpg");
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(18.5, 0.6, 12.5),
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.78, metalness: 0.15 }),
+    );
+    floor.position.set(8, -0.3, 5); floor.receiveShadow = true;
     this.three.scene.add(floor);
-    // Central canyon wall at x=8, height=3.4
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.4, 10), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 }));
+
+    // Sculpted layered sandstone canyon wall + caution beacon strip
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.82, metalness: 0.08 });
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(1.7, 3.4, 10.2), wallMat);
     wall.position.set(8, 1.7, 5); wall.castShadow = true; wall.receiveShadow = true;
-    this.three.scene.add(wall);
-    // Landing pad
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.0, 0.25, 24), new THREE.MeshStandardMaterial({ color: EMERALD, emissive: 0x059669, emissiveIntensity: 0.7 }));
+    const wallCap = new THREE.Mesh(
+      new THREE.BoxGeometry(1.85, 0.24, 10.3),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.9 }),
+    );
+    wallCap.position.set(8, 3.42, 5);
+    this.three.scene.add(wall, wallCap);
+
+    // Distant desert mesa silhouettes
+    for (const [mx, mz, h] of [[-4, -5, 7], [19, -4, 8.5], [8, -8, 6.5], [1, -7, 5.5]] as const) {
+      const mesa = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.2, h, 7), wallMat);
+      mesa.position.set(mx, h * 0.5 - 0.5, mz);
+      this.three.scene.add(mesa);
+    }
+
+    // Glowing emerald landing pad
+    const pad = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.85, 2.1, 0.26, 24),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 }),
+    );
     pad.position.set(13.2, 0.13, 5);
-    this.three.scene.add(pad);
+    const padRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.72, 0.10, 10, 32),
+      new THREE.MeshStandardMaterial({ color: EMERALD, emissive: EMERALD, emissiveIntensity: 2.2 }),
+    );
+    padRing.rotation.x = Math.PI / 2;
+    padRing.position.set(13.2, 0.28, 5);
+    this.three.scene.add(pad, padRing);
 
     this.drones = [];
+    this.beams = [];
     for (let i = 0; i < 2; i++) {
       const grp = new THREE.Group();
       const fb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 1.0), new THREE.MeshStandardMaterial({ color: i === 0 ? CYAN : EMERALD }));
       this.three.scene.add(grp);
-      attachGlbOrFallback(this.three, grp, "rescue_drone", 1.1, fb);
+      attachGlbOrFallback(this.three, grp, "rescue_drone", 1.2, fb);
       this.drones.push(grp);
+
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 1, 10),
+        new THREE.MeshBasicMaterial({ color: i === 0 ? CYAN : EMERALD, transparent: true, opacity: 0.85 }),
+      );
+      beam.visible = false;
+      this.three.scene.add(beam);
+      this.beams.push(beam);
     }
+
     this.podGrp = new THREE.Group();
-    const pFb = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 12), new THREE.MeshStandardMaterial({ color: GOLD, emissive: 0xd97706, emissiveIntensity: 0.8 }));
+    const pFb = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 12), new THREE.MeshStandardMaterial({ color: GOLD, emissive: 0xd97706, emissiveIntensity: 1.4 }));
     this.three.scene.add(this.podGrp);
-    attachGlbOrFallback(this.three, this.podGrp, "reactor_core", 1.15, pFb);
+    attachGlbOrFallback(this.three, this.podGrp, "reactor_core", 1.2, pFb);
   }
 
   restart(): void {
@@ -660,6 +895,7 @@ class HoverRescue3DGame implements ArcadeGameModule {
     this.score = 0;
     this.stepCount = 0;
     this.vfx.clear();
+    this.sparks.clear(this.three.scene);
   }
 
   step(p0: PlayerInput, p1: PlayerInput): void {
@@ -694,6 +930,9 @@ class HoverRescue3DGame implements ArcadeGameModule {
 
     if (Math.hypot(this.podPos[0] - 13.2, this.podPos[1] - 5) < 1.8 && this.podPos[2] < 2.2) {
       this.deliveries += 1; this.score += 45; this.rumble = [0.7, 0.7]; sfx.deliver(3);
+      this.sparks.burst(this.three.scene, 13.2, 1.2, 5, EMERALD, 24, 10);
+      this.three.addShake(0.45);
+      this.vfx.popup(this.boardWidth * 0.5, 110, "+45 反应堆安全空投!", EMERALD, 20);
       this.podPos = [2.8, 3.5 + Math.random() * 3.0, 0.8]; this.podVel = [0, 0, 0];
     }
     this.stepCount += 1;
@@ -719,19 +958,31 @@ class HoverRescue3DGame implements ArcadeGameModule {
 
   render(_alpha: number, dtSec: number, rctx: RenderContext): void {
     this.vfx.update(dtSec);
+    this.sparks.update(this.three.scene, dtSec);
     this.gfx.clear();
-    this.podGrp.position.set(this.podPos[0], this.podPos[2], this.podPos[1]);
-    const [pSx, pSy] = projectToScreen(new THREE.Vector3(this.podPos[0], this.podPos[2], this.podPos[1]), this.three.camera, this.boardWidth, this.boardHeight);
+    const podV = new THREE.Vector3(this.podPos[0], this.podPos[2] + 0.55, this.podPos[1]);
+    this.podGrp.position.set(this.podPos[0], this.podPos[2] - 0.3, this.podPos[1]);
+    this.podGrp.rotation.y += dtSec * 1.1;
 
+    const up = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < 2; i++) {
-      this.drones[i].position.set(this.pos[i][0], this.pos[i][2], this.pos[i][1]);
-      this.drones[i].rotation.y += dtSec * 3.0;
-      const [sx, sy] = projectToScreen(new THREE.Vector3(this.pos[i][0], this.pos[i][2], this.pos[i][1]), this.three.camera, this.boardWidth, this.boardHeight);
+      const drV = new THREE.Vector3(this.pos[i][0], this.pos[i][2], this.pos[i][1]);
+      this.drones[i].position.copy(drV);
+      this.drones[i].rotation.y += dtSec * 3.2;
+
+      const beam = this.beams[i];
+      beam.visible = this.tethered[i];
       if (this.tethered[i]) {
-        this.gfx.moveTo(sx, sy).lineTo(pSx, pSy).stroke({ color: i === 0 ? CYAN : EMERALD, width: 4, alpha: 0.85 });
+        const diff = podV.clone().sub(drV);
+        const len = diff.length();
+        beam.position.copy(drV).addScaledVector(diff, 0.5);
+        beam.scale.set(1, len, 1);
+        beam.quaternion.setFromUnitVectors(up, diff.normalize());
       }
+
+      const [sx, sy] = projectToScreen(new THREE.Vector3(this.pos[i][0], this.pos[i][2] + 0.9, this.pos[i][1]), this.three.camera, this.boardWidth, this.boardHeight);
       this.badges[i].setStyle(`${who(i as 0 | 1, rctx.mode, false, rctx.lang)} Z=${this.pos[i][2].toFixed(1)}`, i === 0 ? CYAN : EMERALD, 0xf8fafc);
-      this.badges[i].view.position.set(sx, sy - 26);
+      this.badges[i].view.position.set(sx, sy - 20);
     }
     const [padX, padY] = projectToScreen(new THREE.Vector3(13.2, 1.5, 5), this.three.camera, this.boardWidth, this.boardHeight);
     this.badges[2].view.position.set(padX, padY);
@@ -770,7 +1021,7 @@ class HoverRescue3DGame implements ArcadeGameModule {
 }
 
 // ============================================================================
-// 4. voxel_bridge_3d (Co-op 3D Sky-Island Voxel Builder & Escort)
+// 4. voxel_bridge_3d (Co-op Sunlit Sky-Islands + 5 Brand-New Blender GLB Models!)
 // ============================================================================
 class VoxelBridge3DGame implements ArcadeGameModule {
   id = "voxel_bridge_3d";
@@ -783,8 +1034,8 @@ class VoxelBridge3DGame implements ArcadeGameModule {
 
   titleZh = "体素天桥 3D · 搭桥护送";
   titleEn = "Voxel Bridge 3D · Sky Escort";
-  descZh = "Three.js 3D 浮空岛体素建造！1P 在断崖铺设发光体素天桥，2P 护送黄金矿车过桥并击飞天史莱姆！";
-  descEn = "True-3D Voxel Sky-Island Co-op! P1 builds glowing voxel bridges across chasms; P2 escorts the payload cart and smashes sky-slimes!";
+  descZh = "Three.js 3D 晴空浮岛 + 全套 5 款 Blender PBR 模型！1P 建筑机器人铺全息桥，2P 护卫骑士护送黄金水晶车！";
+  descEn = "True-3D Sunlit Sky-Islands with 5 Blender PBR GLB models! Architect lays holo-bridges while Knight escorts the Gold Crystal Cart!";
   missionZh = "玩法：1P(建筑师)走到两个断崖边缘按【空格/左键】铺设共 4 块青色体素桥(+12/块)；AI 护卫会推着黄金矿车一路护送抵达最右浮岛信标(+45)！";
   missionEn = "P1 Architect walks to chasm edges and presses [Space/Click] to lay 4 Voxel Bridge blocks (+12); P2 Guardian escorts the Gold Payload Cart to the right beacon (+45)!";
   controlsZh = '<span><kbd>WASD</kbd>/<kbd>🎮左摇杆</kbd> 移动</span><span><kbd>Space</kbd>/<kbd>左键</kbd>/<kbd>🎮A</kbd> 铺体素桥/击飞史莱姆</span><span><kbd>Shift</kbd> 跳跃</span>';
@@ -794,11 +1045,14 @@ class VoxelBridge3DGame implements ArcadeGameModule {
   private root!: Container;
   private three!: ThreeHost;
   private vfx = new VfxManager();
+  private sparks = new SparkSystem3D();
   private badges: CalloutBadge[] = [];
-  private heroMeshes: THREE.Mesh[] = [];
+  private heroGroups: THREE.Group[] = [];
   private bridgeMeshes: THREE.Mesh[] = [];
-  private cartMesh!: THREE.Mesh;
-  private slimeMeshes: THREE.Mesh[] = [];
+  private bridgeGuides: THREE.Mesh[] = [];
+  private cartGrp!: THREE.Group;
+  private slimeGroups: THREE.Group[] = [];
+  private beaconGrp!: THREE.Group;
 
   private pos = [[3.5, 4, 0], [2.2, 4, 0]];
   private bridges = [false, false, false, false];
@@ -827,51 +1081,113 @@ class VoxelBridge3DGame implements ArcadeGameModule {
 
   private build3D(): void {
     this.three.clearScene();
-    addStudioLights(this.three.scene, 0x09162b);
-    this.three.camera.position.set(9, 12, 14.5);
-    this.three.camera.lookAt(9, 0.5, 4);
+    this.three.setSkyPreset("islands");
+    this.three.setBloom(0.24, 1.12);
+    addCinematicLights(this.three.scene, 0xfff8e1, 1.55, 0xbae6fd, 0x1e3a8a, 0xfde047);
+    this.three.camera.position.set(9, 11.8, 14.8);
+    this.three.camera.lookAt(9, 0.6, 4);
 
-    // 3 floating sky islands
-    const mkIsl = (x0: number, x1: number, col: number) => {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(x1 - x0, 1.4, 8),
-        new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }),
-      );
-      m.position.set((x0 + x1) * 0.5, -0.7, 4); m.receiveShadow = true;
-      this.three.scene.add(m);
+    // 3 lush floating grass-and-earth sky islands with hanging rock undersides!
+    const grassTex = this.three.loadTexture("tex_voxel_grass.jpg", 2, 2);
+    const dirtMat = new THREE.MeshStandardMaterial({ color: 0x7c5334, roughness: 0.88 });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.85 });
+    const topMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.78 });
+
+    const mkIsl = (x0: number, x1: number) => {
+      const w = x1 - x0;
+      const cx = (x0 + x1) * 0.5;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, 8.2), [dirtMat, dirtMat, topMat, dirtMat, dirtMat, dirtMat]);
+      top.position.set(cx, -0.28, 4); top.receiveShadow = true;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 1.4, 7.2), dirtMat);
+      base.position.set(cx, -1.25, 4);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(Math.min(w, 6) * 0.45, 2.8, 6), rockMat);
+      spire.rotation.x = Math.PI;
+      spire.position.set(cx, -3.2, 4);
+      this.three.scene.add(top, base, spire);
     };
-    mkIsl(0, 5, 0x166534);
-    mkIsl(7, 11, 0x15803d);
-    mkIsl(13, 18, 0x0f766e);
+    mkIsl(0, 5);
+    mkIsl(7, 11);
+    mkIsl(13, 18);
 
-    // Beacon
-    const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 2.2, 8), new THREE.MeshStandardMaterial({ color: GOLD, emissive: 0xd97706, emissiveIntensity: 0.9 }));
-    bcn.position.set(15.8, 1.1, 4);
-    this.three.scene.add(bcn);
+    // Soft floating sunlit clouds below islands
+    const clMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.85 });
+    for (const [cx, cy, cz, sc] of [[2, -5, -1, 1.4], [9, -6, 8, 1.8], [16, -4.5, -2, 1.5], [13, -5.5, 10, 1.3], [-3, -4, 6, 1.6]] as const) {
+      const cl = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 2), clMat);
+      cl.scale.set(sc * 1.6, 0.55, sc);
+      cl.position.set(cx, cy, cz);
+      this.three.scene.add(cl);
+    }
 
-    // 4 bridge voxel placeholders
+    // Crystal Beacon GLB
+    this.beaconGrp = new THREE.Group();
+    this.beaconGrp.position.set(15.8, 0.0, 4);
+    this.three.scene.add(this.beaconGrp);
+    attachGlbOrFallback(
+      this.three,
+      this.beaconGrp,
+      "crystal_beacon",
+      1.15,
+      new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 2.2, 8), new THREE.MeshStandardMaterial({ color: GOLD, emissive: 0xd97706, emissiveIntensity: 1.5 })),
+    );
+
+    // Holographic glowing bridge slots (translucent blueprint guide + solid placed cyan crystal tile)
+    this.bridgeGuides = [];
     this.bridgeMeshes = this.slots.map(([sx, sy]) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.35, 3.0), new THREE.MeshStandardMaterial({ color: CYAN, emissive: 0x0284c7, emissiveIntensity: 0.6 }));
-      m.position.set(sx, -0.15, sy);
+      const guide = new THREE.Mesh(
+        new THREE.BoxGeometry(0.94, 0.28, 3.0),
+        new THREE.MeshBasicMaterial({ color: CYAN, wireframe: true, transparent: true, opacity: 0.45 }),
+      );
+      guide.position.set(sx, -0.14, sy);
+      this.three.scene.add(guide);
+      this.bridgeGuides.push(guide);
+
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.96, 0.36, 3.0),
+        new THREE.MeshStandardMaterial({ color: CYAN, emissive: 0x0284c7, emissiveIntensity: 1.3, metalness: 0.4, roughness: 0.18 }),
+      );
+      m.position.set(sx, -0.14, sy);
       m.visible = false;
       this.three.scene.add(m);
       return m;
     });
 
-    this.cartMesh = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.0), new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.6, roughness: 0.25 }));
-    this.cartMesh.castShadow = true;
-    this.three.scene.add(this.cartMesh);
+    // Gold Crystal Hover-Cart GLB
+    this.cartGrp = new THREE.Group();
+    this.three.scene.add(this.cartGrp);
+    attachGlbOrFallback(
+      this.three,
+      this.cartGrp,
+      "gold_payload_cart",
+      1.05,
+      new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.0), new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.65, roughness: 0.25 })),
+    );
 
-    this.heroMeshes = [0, 1].map((i) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.1, 0.75), new THREE.MeshStandardMaterial({ color: i === 0 ? CYAN : ROSE }));
-      m.castShadow = true;
-      this.three.scene.add(m);
-      return m;
+    // Architect Bot & Sky-Guardian Knight GLBs
+    this.heroGroups = [0, 1].map((i) => {
+      const grp = new THREE.Group();
+      this.three.scene.add(grp);
+      attachGlbOrFallback(
+        this.three,
+        grp,
+        i === 0 ? "voxel_builder_p1" : "voxel_knight_p2",
+        1.15,
+        new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.1, 0.75), new THREE.MeshStandardMaterial({ color: i === 0 ? CYAN : ROSE })),
+      );
+      return grp;
     });
-    this.slimeMeshes = [0, 1].map(() => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.5 }));
-      this.three.scene.add(m);
-      return m;
+
+    // Glossy Amethyst Sky-Slimes GLBs
+    this.slimeGroups = [0, 1].map(() => {
+      const grp = new THREE.Group();
+      this.three.scene.add(grp);
+      attachGlbOrFallback(
+        this.three,
+        grp,
+        "sky_slime",
+        1.05,
+        new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.8 })),
+      );
+      return grp;
     });
   }
 
@@ -885,6 +1201,7 @@ class VoxelBridge3DGame implements ArcadeGameModule {
     this.score = 0;
     this.stepCount = 0;
     this.vfx.clear();
+    this.sparks.clear(this.three.scene);
   }
 
   step(p0: PlayerInput, p1: PlayerInput): void {
@@ -904,7 +1221,9 @@ class VoxelBridge3DGame implements ArcadeGameModule {
     if (p0.primary || p0.primaryPressed) {
       for (let b = 0; b < 4; b++) {
         if (!this.bridges[b] && Math.hypot(this.pos[0][0] - this.slots[b][0], this.pos[0][1] - this.slots[b][1]) < 2.8) {
-          this.bridges[b] = true; this.score += 12; sfx.pickup(); break;
+          this.bridges[b] = true; this.score += 12; sfx.pickup();
+          this.sparks.burst(this.three.scene, this.slots[b][0], 0.3, this.slots[b][1], CYAN, 14, 7);
+          break;
         }
       }
     }
@@ -916,6 +1235,7 @@ class VoxelBridge3DGame implements ArcadeGameModule {
         this.slimeHp[s] -= 1;
         if (this.slimeHp[s] <= 0) {
           this.score += 8; sfx.explosion();
+          this.sparks.burst(this.three.scene, this.slimes[s][0], 0.6, this.slimes[s][1], 0xc084fc, 14, 8);
           this.slimes[s] = s === 0 ? [9, 1.5] : [14.5, 6.5];
           this.slimeHp[s] = 2;
         }
@@ -932,6 +1252,9 @@ class VoxelBridge3DGame implements ArcadeGameModule {
     }
     if (this.cartX >= 15.8) {
       this.deliveries += 1; this.score += 45; this.rumble = [0.7, 0.7]; sfx.deliver(3);
+      this.sparks.burst(this.three.scene, 15.8, 1.5, 4, GOLD, 26, 11);
+      this.three.addShake(0.45);
+      this.vfx.popup(this.boardWidth * 0.5, 110, "+45 黄金水晶车抵达信标!", GOLD, 20);
       this.cartX = 2.5; this.bridges = [false, false, false, false];
       this.pos = [[3.5, 4, 0], [2.2, 4, 0]];
     }
@@ -957,16 +1280,26 @@ class VoxelBridge3DGame implements ArcadeGameModule {
 
   render(_alpha: number, dtSec: number, rctx: RenderContext): void {
     this.vfx.update(dtSec);
-    for (let b = 0; b < 4; b++) this.bridgeMeshes[b].visible = this.bridges[b];
-    this.cartMesh.position.set(this.cartX, 0.45, 4);
-    for (let s = 0; s < 2; s++) this.slimeMeshes[s].position.set(this.slimes[s][0], 0.55 + Math.abs(Math.sin(this.stepCount * 0.15 + s)) * 0.35, this.slimes[s][1]);
+    this.sparks.update(this.three.scene, dtSec);
+    for (let b = 0; b < 4; b++) {
+      this.bridgeMeshes[b].visible = this.bridges[b];
+      this.bridgeGuides[b].visible = !this.bridges[b];
+    }
+    this.beaconGrp.rotation.y += dtSec * 0.9;
+    this.cartGrp.position.set(this.cartX, 0.08 + Math.sin(this.stepCount * 0.14) * 0.08, 4);
+    for (let s = 0; s < 2; s++) {
+      const bounce = Math.abs(Math.sin(this.stepCount * 0.16 + s)) * 0.42;
+      this.slimeGroups[s].position.set(this.slimes[s][0], bounce, this.slimes[s][1]);
+      this.slimeGroups[s].rotation.y = Math.atan2(this.cartX - this.slimes[s][0], 4 - this.slimes[s][1]);
+    }
     for (let i = 0; i < 2; i++) {
-      this.heroMeshes[i].position.set(this.pos[i][0], 0.55, this.pos[i][1]);
-      const [sx, sy] = projectToScreen(new THREE.Vector3(this.pos[i][0], 1.6, this.pos[i][1]), this.three.camera, this.boardWidth, this.boardHeight);
+      this.heroGroups[i].position.set(this.pos[i][0], 0.02, this.pos[i][1]);
+      this.heroGroups[i].rotation.y = Math.PI * 0.5;
+      const [sx, sy] = projectToScreen(new THREE.Vector3(this.pos[i][0], 1.85, this.pos[i][1]), this.three.camera, this.boardWidth, this.boardHeight);
       this.badges[i].setStyle(who(i as 0 | 1, rctx.mode, false, rctx.lang), i === 0 ? CYAN : ROSE, 0xf8fafc);
       this.badges[i].view.position.set(sx, sy);
     }
-    const [bx, by] = projectToScreen(new THREE.Vector3(15.8, 2.5, 4), this.three.camera, this.boardWidth, this.boardHeight);
+    const [bx, by] = projectToScreen(new THREE.Vector3(15.8, 2.7, 4), this.three.camera, this.boardWidth, this.boardHeight);
     this.badges[2].view.position.set(bx, by);
   }
 

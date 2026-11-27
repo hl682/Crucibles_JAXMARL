@@ -317,12 +317,14 @@ class FrontlineHexGame extends StrategyGame {
   }
 
   protected build(): void {
-    const bg = new Graphics();
-    bg.roundRect(0, 0, 1100, 640, 22).fill(0x0a1220);
-    for (let i = 0; i < 36; i++) {
-      bg.circle(40 + ((i * 197) % 1020), 30 + ((i * 89) % 580), 1.6).fill({ color: 0x1e3a5f, alpha: 0.7 });
+    const bgSpr = this.atlas.makeBackdrop("bg_war_room", 1100, 640, 0.96);
+    if (bgSpr) {
+      this.world.addChild(bgSpr, this.gfx);
+    } else {
+      const bg = new Graphics();
+      bg.roundRect(0, 0, 1100, 640, 22).fill(0x0a1220);
+      this.world.addChild(bg, this.gfx);
     }
-    this.world.addChild(bg, this.gfx);
     for (let i = 0; i < HEX_N; i++) {
       const t = styleText(15, 0xffffff, true, 0x050b18, 3.5);
       const [x, y] = hexXY(i);
@@ -723,6 +725,7 @@ class CoopBastionTdGame implements ArcadeGameModule {
   private gfx = new Graphics();
   private vfx = new VfxManager();
   private towerSpr: Sprite[] = [];
+  private fortSpr!: Sprite;
   private padType = [0, 0, 0, 0, 0, 0, 0, 0]; // 0 empty, 1 ice, 2 fire
   private enemies: Array<{ seg: number; t: number; x: number; y: number; hp: number; chill: number }> = [];
   private gold = [70, 70];
@@ -737,10 +740,16 @@ class CoopBastionTdGame implements ArcadeGameModule {
   init(ctx: GameInitContext): void {
     this.ctx = ctx;
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_bastion_td", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
+    this.fortSpr = new Sprite(ctx.atlas.tex("base_depot"));
+    this.fortSpr.anchor.set(0.5); this.fortSpr.width = 76; this.fortSpr.height = 76;
+    this.fortSpr.position.set(814, 250);
+    this.root.addChild(this.fortSpr);
     this.towerSpr = this.pads.map(([px, py]) => {
       const sp = new Sprite(ctx.atlas.tex("tower_ice"));
-      sp.anchor.set(0.5); sp.width = 50; sp.height = 50; sp.position.set(px, py); sp.visible = false;
+      sp.anchor.set(0.5); sp.width = 56; sp.height = 56; sp.position.set(px, py); sp.visible = false;
       this.root.addChild(sp);
       return sp;
     });
@@ -848,24 +857,23 @@ class CoopBastionTdGame implements ArcadeGameModule {
     g.clear();
     this.vfx.update(dtSec);
 
-    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).fill(0x0c1726).stroke({ color: 0x334155, width: 3 });
+    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).stroke({ color: 0x38bdf8, width: 2.5, alpha: 0.35 });
     g.moveTo(this.path[0][0], this.path[0][1]);
     for (let i = 1; i < this.path.length; i++) g.lineTo(this.path[i][0], this.path[i][1]);
-    g.stroke({ color: 0x1e293b, width: 42, join: "round", cap: "round" });
+    g.stroke({ color: 0x0f172a, width: 46, alpha: 0.72, join: "round", cap: "round" });
     g.moveTo(this.path[0][0], this.path[0][1]);
     for (let i = 1; i < this.path.length; i++) g.lineTo(this.path[i][0], this.path[i][1]);
-    g.stroke({ color: 0x334155, width: 4, join: "round" });
+    g.stroke({ color: 0x38bdf8, width: 3, alpha: 0.45, join: "round" });
 
     for (let i = 0; i < this.pads.length; i++) {
       const [px, py] = this.pads[i];
       const typ = this.padType[i];
-      g.circle(px, py, 24).fill(typ === 0 ? 0x172554 : typ === 1 ? 0x0e7490 : 0x9a3412).stroke({ color: typ === 0 ? 0x38bdf8 : GOLD, width: 2.5 });
+      g.circle(px, py, 25).fill({ color: typ === 0 ? 0x172554 : typ === 1 ? 0x0e7490 : 0x9a3412, alpha: 0.85 }).stroke({ color: typ === 0 ? 0x38bdf8 : GOLD, width: 2.5 });
       this.towerSpr[i].visible = typ > 0;
     }
-    // Fortress
-    g.roundRect(790, 215, 52, 70, 8).fill(GOLD).stroke({ color: 0xffffff, width: 3 });
     for (const e of this.enemies) {
-      g.circle(e.x, e.y, 13).fill(e.chill > 0 ? CYAN : ROSE).stroke({ color: 0x090d16, width: 2 });
+      g.circle(e.x, e.y, 16).fill({ color: e.chill > 0 ? CYAN : ROSE, alpha: 0.25 });
+      g.circle(e.x, e.y, 12).fill(e.chill > 0 ? CYAN : ROSE).stroke({ color: 0xffffff, width: 2 });
     }
   }
 
@@ -926,6 +934,7 @@ class ShepherdPastureGame implements ArcadeGameModule {
   private gfx = new Graphics();
   private vfx = new VfxManager();
   private sheepSpr: Sprite[] = [];
+  private dogSpr: Sprite[] = [];
   private badges: CalloutBadge[] = [];
 
   private dogs = [[160, 200], [160, 360]];
@@ -938,13 +947,17 @@ class ShepherdPastureGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_pasture", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
     this.sheepSpr = Array.from({ length: 10 }, (_, i) => {
       const sp = new Sprite(ctx.atlas.tex(i < 2 ? "sheep_gold" : "sheep_white"));
-      sp.anchor.set(0.5); sp.width = 40; sp.height = 40;
+      sp.anchor.set(0.5); sp.width = 44; sp.height = 44;
       this.root.addChild(sp);
       return sp;
     });
+    this.dogSpr = [new Sprite(ctx.atlas.tex("hero_dog_p1")), new Sprite(ctx.atlas.tex("hero_dog_p2"))];
+    for (const d of this.dogSpr) { d.anchor.set(0.5); d.width = 56; d.height = 56; this.root.addChild(d); }
     this.badges = [
       new CalloutBadge("1P 牧羊犬", CYAN, 0xecfeff, 11, true),
       new CalloutBadge("AI 牧羊犬", ROSE, 0xffe4e6, 11, true),
@@ -1043,20 +1056,23 @@ class ShepherdPastureGame implements ArcadeGameModule {
     g.clear();
     this.vfx.update(dtSec);
 
-    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).fill(0x143821).stroke({ color: 0x3f6212, width: 4 });
+    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).stroke({ color: 0x84cc16, width: 4, alpha: 0.45 });
     // Right Golden Corral
-    g.roundRect(680, 110, 144, 340, 12).fill({ color: GOLD, alpha: 0.16 }).stroke({ color: GOLD, width: 4 });
+    g.roundRect(680, 110, 144, 340, 12).fill({ color: GOLD, alpha: 0.20 }).stroke({ color: GOLD, width: 4 });
 
     for (let i = 0; i < this.sheep.length; i++) {
       const s = this.sheep[i];
+      g.ellipse(s.x, s.y + 13, 15, 6).fill({ color: 0x052e16, alpha: 0.4 });
       this.sheepSpr[i].position.set(s.x, s.y);
-      this.sheepSpr[i].alpha = s.penned ? 0.5 : 1;
+      this.sheepSpr[i].alpha = s.penned ? 0.55 : 1;
     }
     for (let i = 0; i < 2; i++) {
       const col = i === 0 ? CYAN : ROSE;
-      g.circle(this.dogs[i][0], this.dogs[i][1], 16).fill(col).stroke({ color: 0xffffff, width: 3 });
+      g.ellipse(this.dogs[i][0], this.dogs[i][1] + 15, 18, 7).fill({ color: 0x052e16, alpha: 0.45 });
+      g.ellipse(this.dogs[i][0], this.dogs[i][1] + 15, 21, 9).stroke({ color: col, width: 2.2 });
+      this.dogSpr[i].position.set(this.dogs[i][0], this.dogs[i][1]);
       this.badges[i].setStyle(i === 0 ? (rctx.lang === "zh" ? "1P 牧羊犬" : "1P DOG") : (rctx.lang === "zh" ? "AI 牧羊犬" : "AI DOG"), col, 0xf8fafc);
-      this.badges[i].view.position.set(this.dogs[i][0], this.dogs[i][1] - 28);
+      this.badges[i].view.position.set(this.dogs[i][0], this.dogs[i][1] - 34);
     }
   }
 
@@ -1116,6 +1132,7 @@ class DroneSwarmCmdGame implements ArcadeGameModule {
   private root!: Container;
   private gfx = new Graphics();
   private vfx = new VfxManager();
+  private droneSpr: Sprite[] = [];
   private drones: Array<{ x: number; y: number; hp: number; team: 0 | 1; cd: number }> = [];
   private tgt = [[150, 256], [730, 256]];
   private shield = [false, false];
@@ -1129,7 +1146,15 @@ class DroneSwarmCmdGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_war_room", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
+    this.droneSpr = Array.from({ length: 8 }, (_, idx) => {
+      const sp = new Sprite(ctx.atlas.tex(idx < 4 ? "swarm_drone_p1" : "swarm_drone_p2"));
+      sp.anchor.set(0.5); sp.width = 42; sp.height = 42;
+      this.root.addChild(sp);
+      return sp;
+    });
     this.restart();
   }
 
@@ -1229,20 +1254,23 @@ class DroneSwarmCmdGame implements ArcadeGameModule {
     g.clear();
     this.vfx.update(dtSec);
 
-    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).fill(0x07101f).stroke({ color: 0x334155, width: 3 });
+    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).stroke({ color: 0x38bdf8, width: 2.5, alpha: 0.4 });
     // Rally points
-    g.circle(this.tgt[0][0], this.tgt[0][1], 14).stroke({ color: CYAN, width: 2, alpha: 0.6 });
-    g.circle(this.tgt[1][0], this.tgt[1][1], 14).stroke({ color: ROSE, width: 2, alpha: 0.35 });
+    g.circle(this.tgt[0][0], this.tgt[0][1], 16).stroke({ color: CYAN, width: 2.5, alpha: 0.7 });
+    g.circle(this.tgt[1][0], this.tgt[1][1], 16).stroke({ color: ROSE, width: 2, alpha: 0.4 });
     for (const l of this.lasers) {
-      g.moveTo(l.x1, l.y1).lineTo(l.x2, l.y2).stroke({ color: l.col, width: 3.5 });
+      g.moveTo(l.x1, l.y1).lineTo(l.x2, l.y2).stroke({ color: l.col, width: 7, alpha: 0.3 });
+      g.moveTo(l.x1, l.y1).lineTo(l.x2, l.y2).stroke({ color: 0xffffff, width: 2.5 });
     }
-    for (const d of this.drones) {
+    for (let i = 0; i < this.drones.length; i++) {
+      const d = this.drones[i];
+      const sp = this.droneSpr[i];
+      sp.visible = d.hp > 0;
       if (d.hp <= 0) continue;
-      const col = d.team === 0 ? CYAN : ROSE;
-      if (this.shield[d.team]) g.circle(d.x, d.y, 20).stroke({ color: GOLD, width: 2.5, alpha: 0.8 });
-      g.circle(d.x, d.y, 13).fill(col).stroke({ color: 0xffffff, width: 2 });
-      g.rect(d.x - 16, d.y - 22, 32, 4).fill(0x0f172a);
-      g.rect(d.x - 16, d.y - 22, 32 * (d.hp / 100), 4).fill(EMERALD);
+      sp.position.set(d.x, d.y);
+      if (this.shield[d.team]) g.circle(d.x, d.y, 23).fill({ color: GOLD, alpha: 0.14 }).stroke({ color: GOLD, width: 2.5, alpha: 0.88 });
+      g.rect(d.x - 16, d.y - 25, 32, 4).fill(0x0f172a);
+      g.rect(d.x - 16, d.y - 25, 32 * (d.hp / 100), 4).fill(EMERALD);
     }
   }
 

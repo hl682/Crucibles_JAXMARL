@@ -1,9 +1,12 @@
 /**
- * PixiJS v8 Asset Preloader for Blender 45-deg 3D-to-2D Sprites & PixelLab 4-Dir Characters.
- * Strictly follows pixijs-skills: Assets.load() completes before any Sprite creation.
+ * PixiJS v8 Studio Asset Preloader for Crucibles_JAXMARL v2.2:
+ * - 112 Blender 4.2 LTS Cycles 45-deg / studio sprites (PNG RGBA)
+ * - 18 RTX 5090 Cycles 960x540 scenic arena backdrops (JPG)
+ * - 6 seamless 256x256 FPV raycast wall textures (HTMLImageElement for UV column slicing)
+ * - 4x4 PixelLab 4-dir flagship characters
  */
 
-import { Assets, Graphics, Renderer, Texture } from "pixi.js";
+import { Assets, Graphics, Renderer, Sprite, Texture } from "pixi.js";
 
 export const BLENDER_SPRITE_KEYS = [
   "tile_floor_foundry",
@@ -99,6 +102,68 @@ export const BLENDER_SPRITE_KEYS = [
   "tower_fire",
   "pinball_bumper",
   "loot_crate",
+
+  // Studio Edition v2.2 — 30 RTX 5090 256x256 Hero & Prop Sprites
+  "hero_chef_p1",
+  "hero_chef_p2",
+  "hero_diver_p1",
+  "hero_diver_p2",
+  "hero_nail_p1",
+  "hero_hammer_p2",
+  "hero_sap_p1",
+  "hero_match_p2",
+  "hero_ember_p1",
+  "hero_frost_p2",
+  "hero_operative_p1",
+  "hero_operative_p2",
+  "hero_knight_p1",
+  "hero_archer_p2",
+  "hero_climber_p1",
+  "hero_climber_p2",
+  "hero_dog_p1",
+  "hero_dog_p2",
+  "monster_goblin",
+  "monster_stunned",
+  "rock_boulder",
+  "rubble_pile",
+  "stranded_miner",
+  "mallet_cyan",
+  "mallet_rose",
+  "hockey_puck",
+  "swarm_drone_p1",
+  "swarm_drone_p2",
+  "crystal_core_gold",
+  "pinball_chrome_ball",
+] as const;
+
+export const BACKDROP_KEYS = [
+  "bg_bistro",
+  "bg_canal",
+  "bg_mist_ruins",
+  "bg_cavern",
+  "bg_tower_climb",
+  "bg_botanical",
+  "bg_astral",
+  "bg_temple",
+  "bg_meadow_br",
+  "bg_tank_table",
+  "bg_crystal_court",
+  "bg_air_hockey",
+  "bg_alpine_cliff",
+  "bg_pinball",
+  "bg_prism_lab",
+  "bg_pasture",
+  "bg_bastion_td",
+  "bg_war_room",
+] as const;
+
+export const WALL_TEXTURE_KEYS = [
+  "tex_wall_scifi",
+  "tex_wall_neon",
+  "tex_wall_gate",
+  "tex_wall_vault",
+  "tex_wall_cave",
+  "tex_wall_crystal",
 ] as const;
 
 export const CHARACTER_IDS = [
@@ -112,10 +177,12 @@ export const CARDINAL_DIRS = ["south", "north", "east", "west"] as const;
 
 export class AtlasBank {
   private map = new Map<string, Texture>();
+  private bgMap = new Map<string, Texture>();
+  private wallImgMap = new Map<string, HTMLImageElement>();
+  private spriteImgMap = new Map<string, HTMLImageElement>();
   private fallbackTex: Texture = Texture.WHITE;
 
   public async loadAll(renderer: Renderer): Promise<void> {
-    // Generate a clean procedural fallback badge texture in case an optional file is absent
     const g = new Graphics().roundRect(0, 0, 64, 64, 16).fill(0x2ce8f5).stroke({ color: 0x0b1220, width: 4 });
     this.fallbackTex = renderer.generateTexture(g);
     g.destroy();
@@ -136,6 +203,28 @@ export class AtlasBank {
       );
     }
 
+    for (const key of BACKDROP_KEYS) {
+      const url = `./assets/backdrops/${key}.jpg`;
+      loadPromises.push(
+        Assets.load<Texture>(url)
+          .then((tex) => {
+            tex.source.scaleMode = "linear";
+            this.bgMap.set(key, tex);
+          })
+          .catch(() => {
+            // Optional backdrop fallback stays unset; scenes still render gracefully
+          }),
+      );
+    }
+
+    for (const key of WALL_TEXTURE_KEYS) {
+      loadPromises.push(this.loadHtmlImage(`./assets/textures/${key}.png`, key, this.wallImgMap));
+    }
+    // Preload billboard sprite images for the 2D Canvas FPV raycaster
+    for (const key of ["hero_operative_p1", "hero_operative_p2", "crystal_core_gold", "radar_beacon", "warp_gate"]) {
+      loadPromises.push(this.loadHtmlImage(`./assets/sprites/${key}.png`, key, this.spriteImgMap));
+    }
+
     for (const cid of CHARACTER_IDS) {
       for (const dir of CARDINAL_DIRS) {
         const key = `${cid}_${dir}`;
@@ -143,7 +232,6 @@ export class AtlasBank {
         loadPromises.push(
           Assets.load<Texture>(url)
             .then((tex) => {
-              // Crisp pixel art scaling on PixelLab character sprites!
               tex.source.scaleMode = "nearest";
               this.map.set(key, tex);
             })
@@ -157,73 +245,32 @@ export class AtlasBank {
     await Promise.all(loadPromises);
   }
 
+  private loadHtmlImage(url: string, key: string, target: Map<string, HTMLImageElement>): Promise<void> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        target.set(key, img);
+        resolve();
+      };
+      img.onerror = () => resolve();
+      img.src = url;
+    });
+  }
+
   public makeProceduralBadge(renderer: Renderer, key: string): Texture {
     const g = new Graphics();
     const w = 64;
     const h = 64;
-
-    if (key === "bomb_ticking") {
-      g.circle(32, 36, 22).fill(0x18181b).stroke({ color: 0x3f3f46, width: 2 });
-      g.rect(29, 10, 6, 8).fill(0x71717a);
-      g.circle(32, 8, 4).fill(0xf97316); // fuse flame
-    } else if (key === "block_destructible") {
-      g.roundRect(4, 4, 56, 56, 6).fill(0x78350f).stroke({ color: 0xb45309, width: 3 });
-      g.poly([4, 4, 60, 60]).stroke({ color: 0x92400e, width: 2 });
-      g.poly([60, 4, 4, 60]).stroke({ color: 0x92400e, width: 2 });
-    } else if (key === "wall_indestructible") {
-      g.roundRect(4, 4, 56, 56, 6).fill(0x334155).stroke({ color: 0x64748b, width: 3 });
-      g.rect(10, 10, 20, 20).fill(0x1e293b);
-      g.rect(34, 34, 20, 20).fill(0x1e293b);
-    } else if (key === "tile_floor_blast") {
-      g.rect(0, 0, w, h).fill(0x0f172a).stroke({ color: 0x1e293b, width: 1 });
-    } else if (key === "powerup_bomb") {
-      g.circle(32, 32, 26).fill(0x0284c7).stroke({ color: 0x38bdf8, width: 3 });
-      g.circle(32, 34, 12).fill(0xfacc15);
-    } else if (key === "powerup_range") {
-      g.circle(32, 32, 26).fill(0xe11d48).stroke({ color: 0xfb7185, width: 3 });
-      g.star(32, 32, 5, 14, 7).fill(0xfef08a);
-    } else if (key === "powerup_speed") {
-      g.circle(32, 32, 26).fill(0x059669).stroke({ color: 0x34d399, width: 3 });
-      g.poly([34, 16, 22, 34, 32, 34, 30, 48, 42, 30, 32, 30]).fill(0xfef08a);
-    } else if (key === "kinetic_drone_p1") {
-      g.poly([54, 32, 14, 16, 22, 32, 14, 48]).fill(0x06b6d4).stroke({ color: 0x22d3ee, width: 2 });
-      g.circle(28, 32, 6).fill(0xffffff);
-    } else if (key === "kinetic_drone_p2") {
-      g.poly([54, 32, 14, 16, 22, 32, 14, 48]).fill(0xf43f5e).stroke({ color: 0xfb7185, width: 2 });
-      g.circle(28, 32, 6).fill(0xffffff);
-    } else if (key === "energy_core") {
-      g.circle(32, 32, 20).fill({ color: 0xfacc15, alpha: 0.3 }).stroke({ color: 0xfef08a, width: 4 });
-      g.circle(32, 32, 10).fill(0xf59e0b);
-    } else if (key === "turret_obstacle") {
-      g.circle(32, 32, 26).fill(0x475569).stroke({ color: 0x94a3b8, width: 4 });
-      g.circle(32, 32, 14).fill(0x0f172a);
-    } else if (key === "space_tug_p1") {
-      g.roundRect(14, 14, 36, 36, 8).fill(0x0284c7).stroke({ color: 0x38bdf8, width: 3 });
-      g.circle(42, 32, 6).fill(0x67e8f9); // cockpit
-      g.rect(8, 26, 8, 12).fill(0xf97316); // thruster nozzle
-    } else if (key === "space_tug_p2") {
-      g.roundRect(14, 14, 36, 36, 8).fill(0xd97706).stroke({ color: 0xfbbf24, width: 3 });
-      g.circle(42, 32, 6).fill(0xfef08a);
-      g.rect(8, 26, 8, 12).fill(0x38bdf8);
-    } else if (key === "heavy_asteroid") {
-      g.circle(32, 32, 28).fill(0x57534e).stroke({ color: 0xa8a29e, width: 4 });
-      g.circle(24, 24, 7).fill(0x44403c);
-      g.circle(40, 36, 9).fill(0x292524);
-    } else if (key === "warp_gate") {
-      g.circle(32, 32, 28).fill({ color: 0x06b6d4, alpha: 0.25 }).stroke({ color: 0x22d3ee, width: 4 });
-      g.circle(32, 32, 18).stroke({ color: 0xa855f7, width: 3 });
-      g.circle(32, 32, 8).fill(0xec4899);
-    } else if (key === "mineral_node_cyan") {
-      g.poly([32, 8, 48, 24, 44, 52, 20, 52, 16, 24]).fill(0x06b6d4).stroke({ color: 0x67e8f9, width: 2 });
-    } else if (key === "mineral_node_gold") {
-      g.poly([32, 8, 48, 24, 44, 52, 20, 52, 16, 24]).fill(0xeab308).stroke({ color: 0xfef08a, width: 2 });
-    } else if (key === "base_depot") {
-      g.roundRect(6, 6, 52, 52, 10).fill(0x1e293b).stroke({ color: 0x38bdf8, width: 3 });
-      g.circle(32, 32, 14).stroke({ color: 0x22d3ee, width: 2 });
+    if (key.includes("p2") || key.includes("rose") || key.includes("hammer") || key.includes("match") || key.includes("ember")) {
+      g.circle(32, 32, 24).fill(0xfb7185).stroke({ color: 0xffffff, width: 3 });
+    } else if (key.includes("gold") || key.includes("crystal") || key.includes("puck") || key.includes("miner")) {
+      g.circle(32, 32, 24).fill(0xfacc15).stroke({ color: 0xffffff, width: 3 });
+    } else if (key.includes("archer") || key.includes("sap")) {
+      g.circle(32, 32, 24).fill(0x34d399).stroke({ color: 0xffffff, width: 3 });
     } else {
-      g.roundRect(0, 0, w, h, 14).fill(0x2ce8f5).stroke({ color: 0x0b1220, width: 4 });
+      g.roundRect(4, 4, w - 8, h - 8, 14).fill(0x22d3ee).stroke({ color: 0x0b1220, width: 4 });
     }
-
     const tex = renderer.generateTexture(g);
     g.destroy();
     return tex;
@@ -248,8 +295,30 @@ export class AtlasBank {
     return this.map.get(key) ?? this.fallbackTex;
   }
 
+  public bgTex(key: string): Texture | null {
+    return this.bgMap.get(key) ?? null;
+  }
+
+  /** Helper: build a full-bleed scenic backdrop Sprite scaled cleanly to (w, h). */
+  public makeBackdrop(key: string, w: number, h: number, alpha = 0.94): Sprite | null {
+    const t = this.bgMap.get(key);
+    if (!t) return null;
+    const sp = new Sprite(t);
+    sp.width = w;
+    sp.height = h;
+    sp.alpha = alpha;
+    return sp;
+  }
+
+  public wallImg(key: string): HTMLImageElement | null {
+    return this.wallImgMap.get(key) ?? null;
+  }
+
+  public spriteImg(key: string): HTMLImageElement | null {
+    return this.spriteImgMap.get(key) ?? null;
+  }
+
   public charTex(cid: (typeof CHARACTER_IDS)[number], actionDir: number): Texture {
-    // ACTION_UP=1 -> north, ACTION_DOWN=2 -> south, ACTION_LEFT=3 -> west, ACTION_RIGHT=4 -> east
     const dir =
       actionDir === 1 ? "north" : actionDir === 3 ? "west" : actionDir === 4 ? "east" : "south";
     return this.tex(`${cid}_${dir}`);

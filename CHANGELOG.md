@@ -1,5 +1,15 @@
 # Changes
 
+## 2.2.0 — Studio Art & Multi-Engine Visual Overhaul (RTX 5090 Cycles OptiX + Three.js Bloom/IBL + Textured FPV + Godot 4.7 Forward+)
+
+- **RTX 5090 Blender 4.2 LTS OptiX Studio Pipeline (`art_pipeline/render_studio_assets.py` & `export_blender_glb.py`)**:
+  - Upgraded to **12 sculpted, smooth-beveled PBR 3D `.glb` hero & prop models** (`sumo_mech_p1/p2`, `rocket_car_p1/p2`, `energy_sphere`, `rescue_drone`, `reactor_core`, `voxel_builder_p1`, `voxel_knight_p2`, `gold_payload_cart`, `sky_slime`, `crystal_beacon`) synced to both `web/public/assets/models/` and `godot_project/assets/models/`.
+  - Raytraced **18 bespoke 960×540 3D-lit scenic arena backdrops** (`web/public/assets/backdrops/`), **30 studio 256×256 RGBA hero & prop sprites** (113 total sprites), **6 seamless 256×256 FPV raycast wall textures**, and **4 seamless 512×512 3D PBR arena floor textures** on NVIDIA GeForce RTX 5090 OptiX in 42.8 seconds (0 external API credits).
+- **Three.js Studio Pipeline (`threeStage.ts` + `three3dPack.ts`)**: Added `PMREMGenerator` + `RoomEnvironment` IBL metallic reflections, `EffectComposer` + `UnrealBloomPass` + `OutputPass` (ACES Filmic), 4 panoramic atmospheric Sky Domes (`sky`, `stadium`, `canyon`, `islands`), PBR arena floor textures, 3D spark bursts, contact shadows, and micro camera shake.
+- **Texture-Mapped FPV 3D Raycaster (`raycastPack.ts`)**: Upgraded all 3 first-person raycast games (`corridor_lasertag_3d`, `vault_heist_3d`, `echo_bats_3d`) from flat untextured columns to 180-column UV texture-mapped Blender PBR walls, atmospheric distance fog, depth-buffered Blender hero/object billboards, glowing sonar pulse waves, and first-person weapon/scanner viewmodels.
+- **PixiJS v8 Studio Polish (`pixi-filters` + all 2D/2.5D packs)**: Added GPU `GlowFilter` on particle layers (`vfx.ts`) and wired all 18 Cycles scenic backdrops + 30 studio hero/prop sprites across `remasterPack`, `platformerPack`, `twinstickPack`, `physicsPack`, `raycastPack`, and `strategyPack`.
+- **Godot 4.7 Forward+ Live Client (`godot_project/`)**: Upgraded to Godot 4.7 Forward+ with runtime `GLTFDocument` `.glb` loading, Cycles PBR deck textures, `WorldEnvironment` (ACES Filmic, SSAO, Glow Bloom, Procedural Twilight Sky, MSAA 4×), and verified live against `crucibles godot-serve`.
+
 ## 2.1.0 — 32 Two-Player Pure-JAX Multi-Paradigm Suite (2D/2.5D/Raycast/Three.js/Godot/Gamepad)
 
 - Expanded `Crucibles_JAXMARL` from 6 flagship games to **32 two-player (`num_agents = 2`) Pure-JAX environments** across 7 distinct packs (`remaster_pack`, `platformer_pack`, `twinstick_pack`, `physics_pack`, `raycast_pack`, `three3d_pack`, `strategy_pack`) + unified `registry.py` and `heuristics.py`.

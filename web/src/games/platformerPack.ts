@@ -131,6 +131,7 @@ class NailHammerGame implements ArcadeGameModule {
   private vfx = new VfxManager();
   private badges: CalloutBadge[] = [];
   private nailSpr: Sprite[] = [];
+  private heroSpr: Sprite[] = [];
   private hammerSpr!: Sprite;
 
   private pos = [[3, PR], [16.5, PR]];
@@ -148,6 +149,8 @@ class NailHammerGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_tower_climb", BW, BH, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
     for (let i = 0; i < 2; i++) {
       const sp = new Sprite(ctx.atlas.tex("iron_nail"));
@@ -155,17 +158,22 @@ class NailHammerGame implements ArcadeGameModule {
       this.root.addChild(sp);
       this.nailSpr.push(sp);
     }
+    this.heroSpr = [
+      new Sprite(ctx.atlas.tex("hero_nail_p1")),
+      new Sprite(ctx.atlas.tex("hero_hammer_p2")),
+    ];
+    for (const h of this.heroSpr) { h.anchor.set(0.5, 0.58); h.width = 56; h.height = 56; this.root.addChild(h); }
     this.hammerSpr = new Sprite(ctx.atlas.tex("war_hammer"));
-    this.hammerSpr.anchor.set(0.5); this.hammerSpr.width = 40; this.hammerSpr.height = 40;
+    this.hammerSpr.anchor.set(0.5); this.hammerSpr.width = 34; this.hammerSpr.height = 34;
     this.root.addChild(this.hammerSpr);
     this.badges = [
       new CalloutBadge("1P 钉子手", CYAN, 0xecfeff, 11, true),
       new CalloutBadge("AI 锤子手", ROSE, 0xffe4e6, 11, true),
     ];
     for (const b of this.badges) this.root.addChild(b.view);
-    const bg = new CalloutBadge("🌀 顶层传送门", GOLD, 0xfef9c3, 10.5, false);
-    bg.view.position.set(toPxX(10), toPxY(10.1));
-    this.root.addChild(bg.view);
+    const gateBadge = new CalloutBadge("🌀 顶层传送门", GOLD, 0xfef9c3, 10.5, false);
+    gateBadge.view.position.set(toPxX(10), toPxY(10.1));
+    this.root.addChild(gateBadge.view);
     this.restart();
   }
 
@@ -267,18 +275,18 @@ class NailHammerGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    // Background tower sky
-    g.roundRect(0, 0, BW, BH, 12).fill(0x0b1220);
+    // Subtle border frame over sunset workshop tower backdrop
+    g.roundRect(0, 0, BW, BH, 12).stroke({ color: 0xf59e0b, width: 3, alpha: 0.45 });
     // Central soft-wood pillar (x=10)
-    g.rect(toPxX(9.55), toPxY(9.0), 38, toPxY(0) - toPxY(9.0)).fill(0x78350f).stroke({ color: 0xb45309, width: 2 });
+    g.roundRect(toPxX(9.55), toPxY(9.0), 38, toPxY(0) - toPxY(9.0), 6).fill(0x78350f).stroke({ color: 0xf59e0b, width: 2.5 });
     // Floor + platforms
     g.rect(0, BH - 14, BW, 14).fill(0x334155);
     for (const [x0, x1, py] of this.plats) {
-      g.roundRect(toPxX(x0), toPxY(py), (x1 - x0) * SCALE, 14, 5).fill(0x475569).stroke({ color: 0x94a3b8, width: 2 });
+      g.roundRect(toPxX(x0), toPxY(py), (x1 - x0) * SCALE, 15, 5).fill(0x475569).stroke({ color: 0xfde68a, width: 1.8, alpha: 0.75 });
     }
     // Summit gate
     const allSw = this.switches.every(Boolean);
-    g.circle(toPxX(10), toPxY(9.2), 26).fill({ color: allSw ? EMERALD : 0x475569, alpha: 0.35 }).stroke({ color: allSw ? EMERALD : 0x64748b, width: 4 });
+    g.circle(toPxX(10), toPxY(9.2), 26).fill({ color: allSw ? EMERALD : 0x475569, alpha: 0.35 }).stroke({ color: allSw ? EMERALD : 0x94a3b8, width: 4 });
     // Crystal switches
     for (let s = 0; s < 3; s++) {
       const [sx, sy] = this.swPos[s];
@@ -293,15 +301,17 @@ class NailHammerGame implements ArcadeGameModule {
         this.nailSpr[i].position.set(toPxX(this.nails[i][0]), toPxY(this.nails[i][1]) + 4);
       }
     }
-    // Heroes
+    // Studio Blender Heroes
     for (let i = 0; i < 2; i++) {
       const px = toPxX(this.pos[i][0]), py = toPxY(this.pos[i][1]);
       const col = i === 0 ? CYAN : ROSE;
-      g.roundRect(px - 16, py - 18, 32, 34, 10).fill(col).stroke({ color: 0xffffff, width: 2.5 });
+      g.ellipse(px, py + 17, 16, 6).fill({ color: 0x020617, alpha: 0.5 });
+      this.heroSpr[i].position.set(px, py);
+      if (Math.abs(this.vel[i][0]) > 0.3) this.heroSpr[i].scale.x = Math.sign(this.vel[i][0]) * Math.abs(this.heroSpr[i].scale.x);
       this.badges[i].setStyle(`${who(i as 0 | 1, rctx.mode, rctx.lang)} ${i === 0 ? "🔩" : "🔨"}`, col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 32);
+      this.badges[i].view.position.set(px, py - 36);
     }
-    this.hammerSpr.position.set(toPxX(this.pos[1][0]) + 18, toPxY(this.pos[1][1]) - 6);
+    this.hammerSpr.position.set(toPxX(this.pos[1][0]) + 18, toPxY(this.pos[1][1]) - 8);
   }
 
   hud(lang: Lang): GameHud {
@@ -365,6 +375,7 @@ class SapMatchGame implements ArcadeGameModule {
   private root!: Container;
   private gfx = new Graphics();
   private vfx = new VfxManager();
+  private heroSpr: Sprite[] = [];
   private badges: CalloutBadge[] = [];
   private pos = [[2.5, PR], [17.5, PR]];
   private vel = [[0, 0], [0, 0]];
@@ -382,7 +393,11 @@ class SapMatchGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_botanical", BW, BH, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
+    this.heroSpr = [new Sprite(ctx.atlas.tex("hero_sap_p1")), new Sprite(ctx.atlas.tex("hero_match_p2"))];
+    for (const h of this.heroSpr) { h.anchor.set(0.5, 0.58); h.width = 56; h.height = 56; this.root.addChild(h); }
     this.badges = [
       new CalloutBadge("1P 树脂枪", AMBER, 0xfef3c7, 11, true),
       new CalloutBadge("AI 火柴枪", ROSE, 0xffe4e6, 11, true),
@@ -483,10 +498,10 @@ class SapMatchGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    g.roundRect(0, 0, BW, BH, 12).fill(0x0c1914);
+    g.roundRect(0, 0, BW, BH, 12).stroke({ color: 0x34d399, width: 3, alpha: 0.45 });
     g.rect(0, BH - 14, BW, 14).fill(0x1f3a2e);
     for (const [x0, x1, py] of this.plats) {
-      g.roundRect(toPxX(x0), toPxY(py), (x1 - x0) * SCALE, 14, 6).fill(0x284e3d).stroke({ color: 0x34d399, width: 1.6 });
+      g.roundRect(toPxX(x0), toPxY(py), (x1 - x0) * SCALE, 14, 6).fill(0x284e3d).stroke({ color: 0x34d399, width: 1.8 });
     }
     if (this.padOn) {
       g.ellipse(toPxX(this.pad[0]), toPxY(this.pad[1]) + 8, 38, 12).fill(AMBER).stroke({ color: GOLD, width: 2.5 });
@@ -506,9 +521,11 @@ class SapMatchGame implements ArcadeGameModule {
     for (let i = 0; i < 2; i++) {
       const px = toPxX(this.pos[i][0]), py = toPxY(this.pos[i][1]);
       const col = i === 0 ? AMBER : ROSE;
-      g.roundRect(px - 16, py - 18, 32, 34, 10).fill(col).stroke({ color: 0xffffff, width: 2.5 });
+      g.ellipse(px, py + 17, 16, 6).fill({ color: 0x020617, alpha: 0.5 });
+      this.heroSpr[i].position.set(px, py);
+      if (Math.abs(this.vel[i][0]) > 0.3) this.heroSpr[i].scale.x = Math.sign(this.vel[i][0]) * Math.abs(this.heroSpr[i].scale.x);
       this.badges[i].setStyle(`${who(i as 0 | 1, rctx.mode, rctx.lang)} ${i === 0 ? "🍯" : "🔥"}`, col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 32);
+      this.badges[i].view.position.set(px, py - 36);
     }
   }
 
@@ -588,9 +605,11 @@ class PolarityTwinsGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_astral", BW, BH, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
     this.magSpr = [new Sprite(ctx.atlas.tex("magnet_red")), new Sprite(ctx.atlas.tex("magnet_blue"))];
-    for (const m of this.magSpr) { m.anchor.set(0.5); m.width = 42; m.height = 42; this.root.addChild(m); }
+    for (const m of this.magSpr) { m.anchor.set(0.5); m.width = 48; m.height = 48; this.root.addChild(m); }
     this.badges = [
       new CalloutBadge("1P 磁极", ROSE, 0xffe4e6, 11, true),
       new CalloutBadge("AI 磁极", CYAN, 0xecfeff, 11, true),
@@ -663,10 +682,10 @@ class PolarityTwinsGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    g.roundRect(0, 0, BW, BH, 12).fill(0x0b1024);
+    g.roundRect(0, 0, BW, BH, 12).stroke({ color: 0x818cf8, width: 3, alpha: 0.5 });
     g.rect(0, BH - 14, BW, 14).fill(0x1e293b);
     for (const [x0, x1, py] of this.plats) {
-      g.roundRect(toPxX(x0), toPxY(py), (x1 - x0) * SCALE, 14, 6).fill(0x312e81).stroke({ color: 0x818cf8, width: 2 });
+      g.roundRect(toPxX(x0), toPxY(py), (x1 - x0) * SCALE, 14, 6).fill({ color: 0x312e81, alpha: 0.9 }).stroke({ color: 0x818cf8, width: 2 });
     }
     // Magnetic field beam between twins
     const p0x = toPxX(this.pos[0][0]), p0y = toPxY(this.pos[0][1]);
@@ -751,6 +770,7 @@ class FireFrostTempleGame implements ArcadeGameModule {
   private root!: Container;
   private gfx = new Graphics();
   private vfx = new VfxManager();
+  private heroSpr: Sprite[] = [];
   private badges: CalloutBadge[] = [];
   private pos = [[3, PR], [17, PR]];
   private vel = [[0, 0], [0, 0]];
@@ -767,7 +787,11 @@ class FireFrostTempleGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_temple", BW, BH, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
+    this.heroSpr = [new Sprite(ctx.atlas.tex("hero_ember_p1")), new Sprite(ctx.atlas.tex("hero_frost_p2"))];
+    for (const h of this.heroSpr) { h.anchor.set(0.5, 0.58); h.width = 56; h.height = 56; this.root.addChild(h); }
     this.badges = [
       new CalloutBadge("1P 🔥火侠", ROSE, 0xffe4e6, 11, true),
       new CalloutBadge("AI ❄️冰侠", CYAN, 0xecfeff, 11, true),
@@ -856,14 +880,14 @@ class FireFrostTempleGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    g.roundRect(0, 0, BW, BH, 12).fill(0x13111c);
+    g.roundRect(0, 0, BW, BH, 12).stroke({ color: 0x94a3b8, width: 3, alpha: 0.4 });
     g.rect(0, BH - 14, BW, 14).fill(0x2e2942);
     for (const [x0, x1, py] of this.plats) {
-      g.roundRect(toPxX(x0), toPxY(py), (x1 - x0) * SCALE, 14, 5).fill(0x3f3756).stroke({ color: 0x94a3b8, width: 1.5 });
+      g.roundRect(toPxX(x0), toPxY(py), (x1 - x0) * SCALE, 14, 5).fill(0x3f3756).stroke({ color: 0xcbd5e1, width: 1.6 });
     }
     // Water / Frozen Ice Bridge
     g.roundRect(toPxX(7), toPxY(2.5), 6 * SCALE, 14, 5)
-      .fill(this.bridgeFrozen ? 0x67e8f9 : { color: 0x0284c7, alpha: 0.35 })
+      .fill(this.bridgeFrozen ? 0x67e8f9 : { color: 0x0284c7, alpha: 0.4 })
       .stroke({ color: CYAN, width: this.bridgeFrozen ? 3 : 1.5 });
     // Ice wall
     if (!this.wallMelted) {
@@ -883,9 +907,11 @@ class FireFrostTempleGame implements ArcadeGameModule {
     for (let i = 0; i < 2; i++) {
       const px = toPxX(this.pos[i][0]), py = toPxY(this.pos[i][1]);
       const col = i === 0 ? ROSE : CYAN;
-      g.roundRect(px - 16, py - 18, 32, 34, 10).fill(col).stroke({ color: 0xffffff, width: 2.5 });
+      g.ellipse(px, py + 17, 16, 6).fill({ color: 0x020617, alpha: 0.5 });
+      this.heroSpr[i].position.set(px, py);
+      if (Math.abs(this.vel[i][0]) > 0.3) this.heroSpr[i].scale.x = Math.sign(this.vel[i][0]) * Math.abs(this.heroSpr[i].scale.x);
       this.badges[i].setStyle(`${who(i as 0 | 1, rctx.mode, rctx.lang)} ${i === 0 ? "🔥" : "❄️"}`, col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 32);
+      this.badges[i].view.position.set(px, py - 36);
     }
   }
 

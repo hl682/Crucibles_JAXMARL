@@ -38,7 +38,7 @@ from crucibles_jaxmarl.heuristics import (
 from crucibles_jaxmarl.registry import make, registered_envs
 from crucibles_jaxmarl.spaces import Box, Dict, Discrete, Space
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 
 __all__ = [
     "__version__",

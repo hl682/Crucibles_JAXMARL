@@ -64,6 +64,8 @@ class NeonAirHockeyGame implements ArcadeGameModule {
   private root!: Container;
   private gfx = new Graphics();
   private vfx = new VfxManager();
+  private malletSpr: Sprite[] = [];
+  private puckSpr!: Sprite;
   private badges: CalloutBadge[] = [];
 
   private mPos = [[150, 260], [750, 260]];
@@ -79,7 +81,14 @@ class NeonAirHockeyGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_air_hockey", this.W, this.H, 0.98);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
+    this.puckSpr = new Sprite(ctx.atlas.tex("hockey_puck"));
+    this.puckSpr.anchor.set(0.5); this.puckSpr.width = 48; this.puckSpr.height = 48;
+    this.root.addChild(this.puckSpr);
+    this.malletSpr = [new Sprite(ctx.atlas.tex("mallet_cyan")), new Sprite(ctx.atlas.tex("mallet_rose"))];
+    for (const m of this.malletSpr) { m.anchor.set(0.5); m.width = 74; m.height = 74; this.root.addChild(m); }
     this.badges = [
       new CalloutBadge("1P 推杆", CYAN, 0xecfeff, 11, true),
       new CalloutBadge("AI 推杆", ROSE, 0xffe4e6, 11, true),
@@ -213,25 +222,24 @@ class NeonAirHockeyGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    g.roundRect(4, 4, this.W - 8, this.H - 8, 20).fill(0x071022).stroke({ color: 0x38bdf8, width: 5 });
-    g.moveTo(this.W * 0.5, 8).lineTo(this.W * 0.5, this.H - 8).stroke({ color: 0x1e3a5f, width: 3 });
-    g.circle(this.W * 0.5, this.H * 0.5, 86).stroke({ color: this.wellT > 0 ? GOLD : 0x1e3a5f, width: this.wellT > 0 ? 5 : 3 });
+    g.moveTo(this.W * 0.5, 10).lineTo(this.W * 0.5, this.H - 10).stroke({ color: 0x38bdf8, width: 2.5, alpha: 0.35 });
+    g.circle(this.W * 0.5, this.H * 0.5, 86).stroke({ color: this.wellT > 0 ? GOLD : 0x38bdf8, width: this.wellT > 0 ? 5 : 2.5, alpha: this.wellT > 0 ? 0.95 : 0.45 });
     if (this.wellT > 0) {
-      g.circle(this.W * 0.5, this.H * 0.5, 140).fill({ color: GOLD, alpha: 0.14 }).stroke({ color: AMBER, width: 2 });
+      g.circle(this.W * 0.5, this.H * 0.5, 140).fill({ color: GOLD, alpha: 0.16 }).stroke({ color: AMBER, width: 2.5 });
     }
     // Goal mouths
     g.rect(0, this.H * 0.5 - this.GOAL_HALF, 10, this.GOAL_HALF * 2).fill(CYAN);
     g.rect(this.W - 10, this.H * 0.5 - this.GOAL_HALF, 10, this.GOAL_HALF * 2).fill(ROSE);
 
-    // Puck
-    g.circle(this.pPos[0], this.pPos[1], this.PR).fill(GOLD).stroke({ color: 0xffffff, width: 3 });
-    // Mallets
+    // Glowing Puck velocity tail + Studio Blender Puck
+    g.moveTo(this.pPos[0], this.pPos[1]).lineTo(this.pPos[0] - this.pVel[0] * 0.045, this.pPos[1] - this.pVel[1] * 0.045).stroke({ color: GOLD, width: 14, alpha: 0.35, cap: "round" });
+    this.puckSpr.position.set(this.pPos[0], this.pPos[1]);
+    // Studio Blender Mallets
     for (let i = 0; i < 2; i++) {
       const col = i === 0 ? CYAN : ROSE;
-      g.circle(this.mPos[i][0], this.mPos[i][1], this.MR).fill(col).stroke({ color: 0xffffff, width: 4 });
-      g.circle(this.mPos[i][0], this.mPos[i][1], 13).fill(0x0b1220);
+      this.malletSpr[i].position.set(this.mPos[i][0], this.mPos[i][1]);
       this.badges[i].setStyle(who(i as 0 | 1, rctx.mode, true, rctx.lang), col, 0xf8fafc);
-      this.badges[i].view.position.set(this.mPos[i][0], this.mPos[i][1] - 42);
+      this.badges[i].view.position.set(this.mPos[i][0], this.mPos[i][1] - 44);
     }
   }
 
@@ -294,6 +302,7 @@ class TetherClimbersGame implements ArcadeGameModule {
   private root!: Container;
   private gfx = new Graphics();
   private vfx = new VfxManager();
+  private climberSpr: Sprite[] = [];
   private badges: CalloutBadge[] = [];
 
   private holds: Array<[number, number]> = [];
@@ -310,7 +319,11 @@ class TetherClimbersGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_alpine_cliff", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
+    this.climberSpr = [new Sprite(ctx.atlas.tex("hero_climber_p1")), new Sprite(ctx.atlas.tex("hero_climber_p2"))];
+    for (const c of this.climberSpr) { c.anchor.set(0.5); c.width = 52; c.height = 52; this.root.addChild(c); }
     this.badges = [
       new CalloutBadge("1P 攀岩手", CYAN, 0xecfeff, 11, true),
       new CalloutBadge("AI 队友", ROSE, 0xffe4e6, 11, true),
@@ -472,7 +485,7 @@ class TetherClimbersGame implements ArcadeGameModule {
     const tx = (x: number) => 20 + x * S;
     const ty = (y: number) => this.boardHeight * 0.5 - (y - camY) * S;
 
-    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).fill(0x131826).stroke({ color: 0x334155, width: 3 });
+    g.roundRect(0, 0, this.boardWidth, this.boardHeight, 12).stroke({ color: 0xf59e0b, width: 3, alpha: 0.4 });
     // Summit banner line
     const sy = ty(this.SUMMIT);
     if (sy > -40 && sy < this.boardHeight + 40) {
@@ -486,13 +499,13 @@ class TetherClimbersGame implements ArcadeGameModule {
     for (const [hx, hy] of this.holds) {
       const py = ty(hy);
       if (py < -20 || py > this.boardHeight + 20) continue;
-      g.roundRect(tx(hx) - 16, py - 8, 32, 16, 6).fill(0x64748b).stroke({ color: 0xcbd5e1, width: 2 });
+      g.roundRect(tx(hx) - 16, py - 8, 32, 16, 6).fill(0x64748b).stroke({ color: 0xfde68a, width: 2 });
     }
     // Elastic rope curve
     const p0x = tx(this.pos[0][0]), p0y = ty(this.pos[0][1]);
     const p1x = tx(this.pos[1][0]), p1y = ty(this.pos[1][1]);
     const taut = Math.hypot(this.pos[1][0] - this.pos[0][0], this.pos[1][1] - this.pos[0][1]) > 4.2;
-    g.moveTo(p0x, p0y).lineTo(p1x, p1y).stroke({ color: taut ? GOLD : 0x94a3b8, width: 4 });
+    g.moveTo(p0x, p0y).lineTo(p1x, p1y).stroke({ color: taut ? GOLD : 0xe2e8f0, width: 5, cap: "round" });
 
     for (let i = 0; i < 2; i++) {
       const px = tx(this.pos[i][0]), py = ty(this.pos[i][1]);
@@ -501,9 +514,9 @@ class TetherClimbersGame implements ArcadeGameModule {
         const hp = this.holds[this.grip[i]];
         g.moveTo(px, py).lineTo(tx(hp[0]), ty(hp[1])).stroke({ color: col, width: 4 });
       }
-      g.circle(px, py, 16).fill(col).stroke({ color: 0xffffff, width: 3 });
+      this.climberSpr[i].position.set(px, py);
       this.badges[i].setStyle(who(i as 0 | 1, rctx.mode, false, rctx.lang), col, 0xf8fafc);
-      this.badges[i].view.position.set(px, py - 28);
+      this.badges[i].view.position.set(px, py - 34);
     }
   }
 
@@ -574,6 +587,7 @@ class PinballCoopGame implements ArcadeGameModule {
   private gfx = new Graphics();
   private vfx = new VfxManager();
   private bumpSpr: Sprite[] = [];
+  private ballSpr!: Sprite;
   private ballPos = [490, 725];
   private ballVel = [0, 0];
   private waiting = true;
@@ -592,14 +606,19 @@ class PinballCoopGame implements ArcadeGameModule {
 
   init(ctx: GameInitContext): void {
     this.root = ctx.root;
+    const bg = ctx.atlas.makeBackdrop("bg_pinball", this.boardWidth, this.boardHeight, 0.96);
+    if (bg) this.root.addChild(bg);
     this.root.addChild(this.gfx, this.vfx.container);
     for (const [bx, by] of this.bumpers) {
       const sp = new Sprite(ctx.atlas.tex("pinball_bumper"));
-      sp.anchor.set(0.5); sp.width = 56; sp.height = 56;
+      sp.anchor.set(0.5); sp.width = 62; sp.height = 62;
       sp.position.set(bx, by);
       this.root.addChild(sp);
       this.bumpSpr.push(sp);
     }
+    this.ballSpr = new Sprite(ctx.atlas.tex("pinball_chrome_ball"));
+    this.ballSpr.anchor.set(0.5); this.ballSpr.width = 28; this.ballSpr.height = 28;
+    this.root.addChild(this.ballSpr);
     const bL = new CalloutBadge("1P 左挡板", CYAN, 0xecfeff, 11, false);
     bL.view.position.set(110, 738);
     const bR = new CalloutBadge("2P/AI 右挡板", ROSE, 0xffe4e6, 11, false);
@@ -781,30 +800,31 @@ class PinballCoopGame implements ArcadeGameModule {
     const sh = this.vfx.update(dtSec);
     this.root.position.set(sh.shakeX, sh.shakeY);
 
-    g.roundRect(4, 4, 512, 752, 22).fill(0x0b1024).stroke({ color: 0x38bdf8, width: 4 });
+    g.roundRect(4, 4, 512, 752, 22).stroke({ color: 0x38bdf8, width: 4.5 });
     // Plunger lane divider & guide walls
-    g.moveTo(470, 170).lineTo(470, 735).lineTo(510, 735).stroke({ color: 0x475569, width: 5 });
-    g.moveTo(40, 600).lineTo(150, 690).stroke({ color: CYAN, width: 5 });
-    g.moveTo(440, 600).lineTo(330, 690).stroke({ color: ROSE, width: 5 });
+    g.moveTo(470, 170).lineTo(470, 735).lineTo(510, 735).stroke({ color: 0x64748b, width: 5 });
+    g.moveTo(40, 600).lineTo(150, 690).stroke({ color: CYAN, width: 6 });
+    g.moveTo(440, 600).lineTo(330, 690).stroke({ color: ROSE, width: 6 });
     // Magnet saver barrier
     if (this.magnetT > 0) {
-      g.moveTo(150, 735).lineTo(330, 735).stroke({ color: CYAN, width: 7, alpha: 0.9 });
+      g.moveTo(150, 735).lineTo(330, 735).stroke({ color: CYAN, width: 8, alpha: 0.92 });
     }
     // Targets
     for (let t = 0; t < 4; t++) {
       const [tx, ty] = this.targets[t];
       g.roundRect(tx - 16, ty - 8, 32, 16, 4).fill(this.targetsUp[t] ? EMERALD : 0x1e293b).stroke({ color: 0xffffff, width: 1.5 });
     }
-    // Flippers
+    // Flippers with outer neon halo
     for (let f = 0; f < 4; f++) {
       const fl = this.flips[f];
       const ex = fl[0] + fl[2] * Math.cos(this.flipAng[f]);
       const ey = fl[1] + fl[2] * Math.sin(this.flipAng[f]);
-      g.moveTo(fl[0], fl[1]).lineTo(ex, ey).stroke({ color: fl[5] === 0 ? CYAN : ROSE, width: 14, cap: "round" });
+      g.moveTo(fl[0], fl[1]).lineTo(ex, ey).stroke({ color: fl[5] === 0 ? CYAN : ROSE, width: 18, alpha: 0.28, cap: "round" });
+      g.moveTo(fl[0], fl[1]).lineTo(ex, ey).stroke({ color: fl[5] === 0 ? CYAN : ROSE, width: 13, cap: "round" });
       g.circle(fl[0], fl[1], 8).fill(0xffffff);
     }
-    // Silver ball
-    g.circle(this.ballPos[0], this.ballPos[1], 10).fill(0xf8fafc).stroke({ color: GOLD, width: 2.5 });
+    // Studio Chrome Pinball
+    this.ballSpr.position.set(this.ballPos[0], this.ballPos[1]);
   }
 
   hud(lang: Lang): GameHud {
