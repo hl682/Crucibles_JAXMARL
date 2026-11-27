@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Crucibles Arcade v2 — Pure-JAX × PixiJS Co-op & PvP Suite</title>
+    <title>Crucibles Arcade v2 — 32 Pure-JAX 2P Games (2D/2.5D/Raycast/3D)</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,12 +18,18 @@
         <div class="brand">
           <span class="brand-gem"></span>
           <div>
-            <div class="brand-title">CRUCIBLES <span class="accent">ARCADE v2</span></div>
-            <div class="brand-sub" id="lbl-brand-sub">Pure-JAX 多智能体内核 × PixiJS v8 街机实机大厅 · 3秒看懂点开即玩</div>
+            <div class="brand-title">CRUCIBLES <span class="accent">ARCADE v2 · 32 GAMES</span></div>
+            <div class="brand-sub" id="lbl-brand-sub">
+              32款双人 Pure-JAX 环境 · 2D / 2.5D / 第一人称 Raycast / Three.js 3D · 键鼠 + 双手柄可玩 + 人类基线标定
+            </div>
           </div>
         </div>
 
         <div class="topbar-actions">
+          <span class="gamepad-pill" id="lbl-gamepad-pill" title="Plug in 1 or 2 USB/Bluetooth controllers">
+            🎮 手柄: 未连接
+          </span>
+          <button id="btn-baselines" class="ghost-btn accent-btn" type="button">📊 人类基线 (32)</button>
           <a
             class="ghost-btn"
             href="https://github.com/hl682/Crucibles_JAXMARL"
@@ -37,150 +43,34 @@
         </div>
       </header>
 
-      <!-- Showcase Switcher Cards -->
-      <section class="showcase-strip" aria-label="Arcade Games">
-        <article class="game-card active" id="card-workshop" data-game="workshop">
-          <div class="card-media">
-            <video
-              src="./assets/previews/conveyor_workshop.webm"
-              poster="./assets/sprites/prism_infuser.png"
-              autoplay
-              loop
-              muted
-              playsinline
-            ></video>
-            <span class="card-badge coop" id="bdg-workshop">🤝 双人合作</span>
+      <!-- 32-Game Filterable Lobby Selector -->
+      <section class="lobby-panel" aria-label="32 Arcade Games Selector">
+        <div class="lobby-toolbar">
+          <div class="filter-tabs" id="filter-tabs" role="tablist">
+            <button class="tab-btn active" data-cat="all" type="button">全部 32</button>
+            <button class="tab-btn" data-cat="coop" type="button">🤝 合作</button>
+            <button class="tab-btn" data-cat="pvp" type="button">⚔️ 1v1对战</button>
+            <button class="tab-btn" data-cat="workshop" type="button">🏭 2.5D工坊重制 (6)</button>
+            <button class="tab-btn" data-cat="platformer" type="button">🧗 横版闯关 (4)</button>
+            <button class="tab-btn" data-cat="twinstick" type="button">🎯 键鼠射击 (4)</button>
+            <button class="tab-btn" data-cat="physics" type="button">⚙️ 物理绳索 (4)</button>
+            <button class="tab-btn" data-cat="raycast" type="button">👁️ Raycast 3D (4)</button>
+            <button class="tab-btn" data-cat="three3d" type="button">🧊 真3D Three.js (4)</button>
+            <button class="tab-btn" data-cat="strategy" type="button">♟️ 策略蜂群 (6)</button>
           </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h2 id="lbl-w-title">传送带工坊 · 分拣熔炼</h2>
-              <span class="perf-pill">1.22M steps/s</span>
-            </div>
-            <p id="lbl-w-desc">
-              蓝矿进上机、红矿进下机！按空格拨开关防卡机，把切好的蓝红宝石塞进中央大炉合成金球，送入右侧舱口！
-            </p>
-          </div>
-        </article>
-
-        <article class="game-card" id="card-couriers" data-game="couriers">
-          <div class="card-media">
-            <video
-              src="./assets/previews/crossbar_couriers.webm"
-              poster="./assets/sprites/c_parcel_cyan.png"
-              autoplay
-              loop
-              muted
-              playsinline
-            ></video>
-            <span class="card-badge coop" id="bdg-couriers">🤝 双人合作</span>
-          </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h2 id="lbl-c-title">跨栏快递派对 · 隔墙传箱</h2>
-              <span class="perf-pill">1.68M steps/s</span>
-            </div>
-            <p id="lbl-c-desc">
-              你在左屋抓两种零件塞进打包台，把包裹放中间窗口递给右屋队友，踩下EMP踏板帮他关掉激光送到终点！
-            </p>
-          </div>
-        </article>
-
-        <article class="game-card" id="card-blast" data-game="blast">
-          <div class="card-media">
-            <video
-              src="./assets/previews/blast_arena.webm"
-              poster="./assets/sprites/bomb_ticking.png"
-              autoplay
-              loop
-              muted
-              playsinline
-            ></video>
-            <span class="card-badge pvp" id="bdg-blast">⚔️ 1v1 对战</span>
-          </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h2 id="lbl-b-title">爆破竞技场 · 泡泡堂对决</h2>
-              <span class="perf-pill">117K steps/s</span>
-            </div>
-            <p id="lbl-b-desc">
-              红方是你的对手！边跑边按空格放定时炸弹，炸开木箱抢【多雷/加长火焰/加速】道具，用十字火封杀对手！
-            </p>
-          </div>
-        </article>
-
-        <article class="game-card" id="card-rovers" data-game="rovers">
-          <div class="card-media">
-            <video
-              src="./assets/previews/raycast_rovers.webm"
-              poster="./assets/sprites/kinetic_drone_p1.png"
-              autoplay
-              loop
-              muted
-              playsinline
-            ></video>
-            <span class="card-badge pvp" id="bdg-rovers">⚔️ 1v1 对战</span>
-          </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h2 id="lbl-r-title">激光巡航 · 键鼠太空狗斗</h2>
-              <span class="perf-pill">479K steps/s</span>
-            </div>
-            <p id="lbl-r-desc">
-              鼠标指哪飞船转哪（或AD转向）+ W推进漂移，左键或空格发射激光炮，绕开5根掩体柱打空红方飞船血条！
-            </p>
-          </div>
-        </article>
-
-        <article class="game-card" id="card-tug" data-game="tug">
-          <div class="card-media">
-            <video
-              src="./assets/previews/orbital_tug.webm"
-              poster="./assets/sprites/space_tug_p1.png"
-              autoplay
-              loop
-              muted
-              playsinline
-            ></video>
-            <span class="card-badge coop" id="bdg-tug">🤝 双人合作</span>
-          </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h2 id="lbl-t-title">轨道拖船 · 合力推陨石</h2>
-              <span class="perf-pill">864K steps/s</span>
-            </div>
-            <p id="lbl-t-desc">
-              鼠标或AD对准中央大陨石，W喷火推进、左键/空格氮气猛推，与AI队友左右合力把陨石顶进绿色跃迁门停稳！
-            </p>
-          </div>
-        </article>
-
-        <article class="game-card" id="card-fog" data-game="fog">
-          <div class="card-media">
-            <video
-              src="./assets/previews/fog_tactics.webm"
-              poster="./assets/sprites/mineral_node_cyan.png"
-              autoplay
-              loop
-              muted
-              playsinline
-            ></video>
-            <span class="card-badge pvp" id="bdg-fog">⚔️ 1v1 对战</span>
-          </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h2 id="lbl-f-title">迷雾战术 · 摸黑抢矿战</h2>
-              <span class="perf-pill">2.30M steps/s</span>
-            </div>
-            <p id="lbl-f-desc">
-              摸黑找晶矿按空格采集，背回左上基地自动入库得分！遇敌可按 J/左键激光、Shift/K闪现、Q/右键开护盾！
-            </p>
-          </div>
-        </article>
+          <input
+            id="search-games"
+            class="search-input"
+            type="search"
+            placeholder="搜索游戏名 / 3D / Raycast..."
+            aria-label="Filter games"
+          />
+        </div>
+        <div class="game-grid" id="game-grid"></div>
       </section>
 
       <!-- Main Arcade Cabinet -->
       <main class="cabinet">
-        <!-- Live Score & Mode HUD -->
         <div class="hud-bar">
           <div class="hud-metrics">
             <div class="metric-box" id="box-m1">
@@ -201,7 +91,7 @@
             </div>
           </div>
 
-          <div class="status-banner" id="val-status">分流混色原矿 · 合成双色熔核</div>
+          <div class="status-banner" id="val-status">32款双人 Pure-JAX 实机大厅</div>
 
           <div class="mode-controls">
             <div class="segmented" role="group" aria-label="Play Mode">
@@ -215,7 +105,7 @@
                 AI 自动演示
               </button>
             </div>
-            <button class="restart-btn" id="btn-restart" type="button" title="Restart (R)">
+            <button class="restart-btn" id="btn-restart" type="button" title="Restart (R / Start)">
               ↻ 重开 (R)
             </button>
           </div>
@@ -224,12 +114,11 @@
         <!-- 3-Second Plain-Language Mission Strip -->
         <div class="mission-strip" id="mission-strip">
           <span class="role-pill coop" id="lbl-role-pill">🤝 双人合作 · 🟦青圈是你 (1P)</span>
-          <span class="mission-text" id="lbl-mission-text">
-            目标：按【空格】扳动分流闸防止错色矿石卡死切割机 → 捡起蓝+红切面宝石塞入中央熔炉 → 把合成的金球送进最右发光舱！
-          </span>
+          <span class="dim-pill" id="lbl-dim-pill">2.5D PixiJS</span>
+          <span class="mission-text" id="lbl-mission-text"></span>
         </div>
 
-        <!-- PixiJS v8 Stage Host + End-of-Shift Rank Modal -->
+        <!-- Dual Stage Host (Three.js 3D WebGL + PixiJS v8 Overlay) -->
         <div class="stage-wrap">
           <div id="pixi-host" class="pixi-host"></div>
 
@@ -249,146 +138,69 @@
                   <strong id="val-final-deliv">8</strong>
                 </div>
               </div>
+              <div class="rank-baseline-note" id="lbl-baseline-note">已自动计入人类基线记录</div>
               <button class="primary-cta" id="btn-play-again" type="button">再来一局 · PLAY AGAIN (R)</button>
             </div>
           </div>
         </div>
 
-        <!-- Visual Recipe & Controls Strip -->
+        <!-- Controls & Fog Hotbar Strip -->
         <div class="guide-bar">
-          <div class="recipe-flow" id="guide-workshop">
-            <span class="flow-chip">
-              <img src="./assets/sprites/item_raw_cobalt.png" alt="" />
-              <img src="./assets/sprites/cutter_cobalt.png" alt="" />
-              <span>→</span>
-              <img src="./assets/sprites/item_cut_cobalt.png" alt="" />
-            </span>
-            <span class="flow-plus">+</span>
-            <span class="flow-chip">
-              <img src="./assets/sprites/item_raw_ruby.png" alt="" />
-              <img src="./assets/sprites/cutter_ruby.png" alt="" />
-              <span>→</span>
-              <img src="./assets/sprites/item_cut_ruby.png" alt="" />
-            </span>
-            <span class="flow-arrow">⇒</span>
-            <span class="flow-chip highlight">
-              <img src="./assets/sprites/prism_infuser.png" alt="" />
-              <span>=</span>
-              <img src="./assets/sprites/item_fusion_core.png" alt="" />
-              <strong id="lbl-fusion-tag">黄金聚变核 (+25分)</strong>
-            </span>
-          </div>
-
-          <div class="recipe-flow hidden" id="guide-couriers">
-            <span class="flow-chip">
-              <img src="./assets/sprites/c_item_volt.png" alt="" />
-              <span>+</span>
-              <img src="./assets/sprites/c_item_cryo.png" alt="" />
-              <span>=</span>
-              <img src="./assets/sprites/c_parcel_cyan.png" alt="" />
-            </span>
-            <span class="flow-chip">
-              <img src="./assets/sprites/c_item_cryo.png" alt="" />
-              <span>+</span>
-              <img src="./assets/sprites/c_item_holo.png" alt="" />
-              <span>=</span>
-              <img src="./assets/sprites/c_parcel_violet.png" alt="" />
-            </span>
-            <span class="flow-chip">
-              <img src="./assets/sprites/c_item_volt.png" alt="" />
-              <span>+</span>
-              <img src="./assets/sprites/c_item_holo.png" alt="" />
-              <span>=</span>
-              <img src="./assets/sprites/c_parcel_amber.png" alt="" />
-            </span>
-            <span class="flow-chip highlight">
-              <img src="./assets/sprites/relay_counter.png" alt="" />
-              <strong id="lbl-relay-tag">放中间窗口递给队友 · 踩EMP关激光</strong>
-            </span>
-          </div>
-
-          <div class="recipe-flow hidden" id="guide-blast">
-            <span class="flow-chip">
-              <img src="./assets/sprites/bomb_ticking.png" alt="" />
-              <span>空格放雷（可边跑边放！）</span>
-            </span>
-            <span class="flow-chip">
-              <img src="./assets/sprites/powerup_bomb.png" alt="" />
-              <span>多雷</span>
-              <img src="./assets/sprites/powerup_range.png" alt="" />
-              <span>加长火</span>
-              <img src="./assets/sprites/powerup_speed.png" alt="" />
-              <span>加速</span>
-            </span>
-            <span class="flow-chip highlight">
-              <img src="./assets/sprites/bomb_ticking.png" alt="" />
-              <strong id="lbl-blast-tag">炸箱 +5 · 捡道具 +15 · 炸翻对手直接获胜 (+50)</strong>
-            </span>
-          </div>
-
-          <div class="recipe-flow hidden" id="guide-rovers">
-            <span class="flow-chip">
-              <img src="./assets/sprites/kinetic_drone_p1.png" alt="" />
-              <span>🖱️ 鼠标准星指哪转哪（或 A/D 转向）</span>
-            </span>
-            <span class="flow-chip">
-              <span>W / 右键 喷火推进 · S 制动</span>
-            </span>
-            <span class="flow-chip highlight">
-              <img src="./assets/sprites/kinetic_drone_p2.png" alt="" />
-              <strong id="lbl-rovers-tag">左键 / 空格 发射激光命中对手 (-2 HP, +25分)</strong>
-            </span>
-          </div>
-
-          <div class="recipe-flow hidden" id="guide-tug">
-            <span class="flow-chip">
-              <img src="./assets/sprites/space_tug_p1.png" alt="" />
-              <span>🖱️ 鼠标或 A/D 对准陨石 · W 推进</span>
-            </span>
-            <span class="flow-chip">
-              <span>左键 / 空格 氮气强推</span>
-            </span>
-            <span class="flow-chip highlight">
-              <img src="./assets/sprites/warp_gate.png" alt="" />
-              <strong id="lbl-tug-tag">将大陨石推入绿圈停稳读满进度条 (+100分)</strong>
-            </span>
-          </div>
-
-          <!-- Interactive 4-Skill Cooldown Deck for Fog Tactics -->
           <div class="recipe-flow hidden" id="guide-fog">
             <button class="skill-btn" id="sk-harvest" type="button" data-fog-act="5">
-              <kbd>Space</kbd>
-              <span>💎 采矿</span>
-              <em id="cd-harvest">就绪</em>
+              <kbd>Space</kbd><span>💎 采矿</span><em id="cd-harvest">就绪</em>
             </button>
             <button class="skill-btn atk" id="sk-attack" type="button" data-fog-act="6">
-              <kbd>J / 左键</kbd>
-              <span>⚡ 激光(3格)</span>
-              <em id="cd-attack">就绪</em>
+              <kbd>J / 左键</kbd><span>⚡ 激光</span><em id="cd-attack">就绪</em>
             </button>
             <button class="skill-btn dash" id="sk-dash" type="button" data-fog-act="7">
-              <kbd>Shift / K</kbd>
-              <span>💨 闪现(2格)</span>
-              <em id="cd-dash">就绪</em>
+              <kbd>Shift</kbd><span>💨 闪现</span><em id="cd-dash">就绪</em>
             </button>
             <button class="skill-btn shd" id="sk-shield" type="button" data-fog-act="8">
-              <kbd>Q / 右键</kbd>
-              <span>🛡️ 护盾(+25)</span>
-              <em id="cd-shield">就绪</em>
+              <kbd>Q / 右键</kbd><span>🛡️ 护盾</span><em id="cd-shield">就绪</em>
             </button>
-            <span class="flow-chip highlight">
-              <img src="./assets/sprites/base_depot.png" alt="" />
-              <strong id="lbl-fog-tag">背矿回左上基地自动入库 (+25/颗)</strong>
-            </span>
           </div>
-
-          <div class="keycap-hint" id="lbl-controls">
-            <span><kbd>WASD</kbd> 移动</span>
-            <span><kbd>Space</kbd>/<kbd>E</kbd> 交互</span>
-            <span class="p2-hint">2P: <kbd>↑↓←→</kbd> + <kbd>Enter</kbd></span>
-          </div>
+          <div class="keycap-hint" id="lbl-controls"></div>
         </div>
       </main>
+
+      <!-- Human Baseline Calibration Modal (32 Games) -->
+      <div class="baseline-modal hidden" id="baseline-modal" role="dialog" aria-modal="true">
+        <div class="baseline-dialog">
+          <div class="baseline-header">
+            <div>
+              <h2 id="lbl-bl-title">📊 Crucibles 32款双人环境 · 人类基线标定表</h2>
+              <p id="lbl-bl-sub">
+                真人使用键鼠或手柄打完一局即自动记录 1P / 2P 人类最高分，与 JAX Random / Heuristic 基线对照计算 Human-Normalized Score (HNS%)。
+              </p>
+            </div>
+            <button id="btn-bl-close" class="ghost-btn" type="button">✕ 关闭</button>
+          </div>
+          <div class="baseline-actions">
+            <button id="btn-bl-export" class="primary-cta small" type="button">⬇️ 导出 crucibles_human_baselines.json</button>
+            <button id="btn-bl-reset" class="ghost-btn danger" type="button">🗑️ 清空本地人类记录</button>
+            <span class="bl-summary" id="lbl-bl-summary">已记录 0 局人类实测</span>
+          </div>
+          <div class="baseline-table-wrap">
+            <table class="baseline-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>游戏 / Env ID</th>
+                  <th>维度 / 模式</th>
+                  <th>JAX Random</th>
+                  <th>JAX Heuristic</th>
+                  <th>人类最高分</th>
+                  <th>人类局数</th>
+                  <th>HNS%</th>
+                  <th>JAX 吞吐</th>
+                </tr>
+              </thead>
+              <tbody id="baseline-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

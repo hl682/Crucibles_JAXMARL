@@ -29,6 +29,14 @@ class ArcadeSfx {
     return this.muted;
   }
 
+  public get enabled(): boolean {
+    return !this.muted;
+  }
+
+  public set enabled(v: boolean) {
+    this.muted = !v;
+  }
+
   private tone(
     freqStart: number,
     freqEnd: number,
@@ -66,6 +74,18 @@ class ArcadeSfx {
 
   public switchGate(): void {
     this.tone(520, 780, 0.06, "square", 0.07);
+  }
+
+  public switchFlip(): void {
+    this.switchGate();
+  }
+
+  public laser(): void {
+    this.tone(920, 280, 0.09, "sawtooth", 0.10);
+  }
+
+  public explosion(): void {
+    this.zap();
   }
 
   public unjam(): void {

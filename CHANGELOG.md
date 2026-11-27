@@ -1,5 +1,14 @@
 # Changes
 
+## 2.1.0 — 32 Two-Player Pure-JAX Multi-Paradigm Suite (2D/2.5D/Raycast/Three.js/Godot/Gamepad)
+
+- Expanded `Crucibles_JAXMARL` from 6 flagship games to **32 two-player (`num_agents = 2`) Pure-JAX environments** across 7 distinct packs (`remaster_pack`, `platformer_pack`, `twinstick_pack`, `physics_pack`, `raycast_pack`, `three3d_pack`, `strategy_pack`) + unified `registry.py` and `heuristics.py`.
+- Added headless **Blender 4.2 LTS** offline asset scripts exporting **20 new 2.5D Cycles RGBA sprites** (`render_extra_sprites.py`) and **7 low-poly PBR `.glb` 3D models** (`export_blender_glb.py`) with 0 external API credits consumed.
+- Added shared **Three.js WebGL (`threeStage.ts`)** true-3D stage alongside **PixiJS v8** + **First-Person 3D DDA Raycaster** split-screen rendering, keeping WebGL contexts `<= 2`.
+- Added **Dual W3C Gamepad API (`gamepad.ts`)** with dual-rumble haptics and **Human Baseline Calibration (`humanBaseline.ts` + `assets/baselines.json`)** exporting `crucibles_human_baselines.json` with JAX-measured Random/Heuristic reference scores and `HNS%`.
+- Added **Godot 4.3 Live Client (`godot_project/`)** and zero-dependency Python stdlib RFC-6455 WebSocket bridge (`crucibles godot-serve`, verified by `tests/test_godot_bridge.py`).
+- Narrowed `.github/workflows/pages.yml` trigger to `[main]` so `v2` branch pushes do not trigger Pages environment protection errors.
+
 ## Original-art local worlds and follow views
 
 - Reuse the existing flood and orchard art in live role views. Hidden map cells,

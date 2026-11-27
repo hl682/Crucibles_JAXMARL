@@ -1,4 +1,4 @@
-"""Environment registry and factory matching JaxMARL `make(env_id, **kwargs)`."""
+"""Environment registry and factory matching JaxMARL `make(env_id, **kwargs)` for all 32 games."""
 
 from __future__ import annotations
 
@@ -12,13 +12,32 @@ from crucibles_jaxmarl.envs.fog_tactics import FogTacticsEnv
 from crucibles_jaxmarl.envs.orbital_tug import OrbitalTugEnv
 from crucibles_jaxmarl.envs.raycast_rovers import RaycastRoversEnv
 
-ENV_REGISTRY: dict[str, type[MultiAgentEnv[Any]]] = {
+from crucibles_jaxmarl.envs.remaster_pack import PACK_ENVS as REMASTER_ENVS
+from crucibles_jaxmarl.envs.platformer_pack import PACK_ENVS as PLATFORMER_ENVS
+from crucibles_jaxmarl.envs.twinstick_pack import PACK_ENVS as TWINSTICK_ENVS
+from crucibles_jaxmarl.envs.physics_pack import PACK_ENVS as PHYSICS_ENVS
+from crucibles_jaxmarl.envs.raycast_pack import PACK_ENVS as RAYCAST_ENVS
+from crucibles_jaxmarl.envs.three3d_pack import PACK_ENVS as THREE3D_ENVS
+from crucibles_jaxmarl.envs.strategy_pack import PACK_ENVS as STRATEGY_ENVS
+
+FLAGSHIP_ENVS: dict[str, type[MultiAgentEnv[Any]]] = {
     "blast_arena_v2": BlastArenaEnv,
     "conveyor_workshop_v2": ConveyorWorkshopEnv,
     "crossbar_couriers_v2": CrossbarCouriersEnv,
     "fog_tactics_v2": FogTacticsEnv,
     "orbital_tug_v2": OrbitalTugEnv,
     "raycast_rovers_v2": RaycastRoversEnv,
+}
+
+ENV_REGISTRY: dict[str, type[MultiAgentEnv[Any]]] = {
+    **FLAGSHIP_ENVS,
+    **REMASTER_ENVS,
+    **PLATFORMER_ENVS,
+    **TWINSTICK_ENVS,
+    **PHYSICS_ENVS,
+    **RAYCAST_ENVS,
+    **THREE3D_ENVS,
+    **STRATEGY_ENVS,
 }
 
 

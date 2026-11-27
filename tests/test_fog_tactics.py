@@ -291,14 +291,15 @@ def test_vectorized_vmap_rollout_and_throughput():
         n_obs, n_st, rews, dones, info = v_step(step_keys, st, acts)
         return (k, n_st), (n_obs["agent_0"], rews["agent_0"], dones["__all__"])
 
-    # Warmup compilation
-    (w_k, w_st), _ = jax.lax.scan(scan_body, (key, v_state), None, length=2)
+    run_scan = jax.jit(lambda k, s: jax.lax.scan(scan_body, (k, s), None, length=rollout_len))
+
+    # Warmup compilation (same compiled rollout length so timing excludes XLA compile)
+    (w_k, w_st), warmup_out = run_scan(key, v_state)
+    warmup_out[0].block_until_ready()
 
     # Benchmark timed rollout
     t0 = time.perf_counter()
-    (_, final_state), (obs_traj, rew_traj, done_traj) = jax.lax.scan(
-        scan_body, (w_k, w_st), None, length=rollout_len
-    )
+    (_, final_state), (obs_traj, rew_traj, done_traj) = run_scan(w_k, w_st)
     # Block until JAX execution completes
     final_pos = final_state.unit_pos.block_until_ready()
     elapsed = time.perf_counter() - t0

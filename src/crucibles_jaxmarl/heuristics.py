@@ -791,3 +791,39 @@ conveyor_workshop_heuristic_action = workshop_heuristic_action
 crossbar_couriers_heuristic_action = couriers_heuristic_action
 
 
+def _load_pack_heuristics() -> dict[str, object]:
+    from crucibles_jaxmarl.envs.remaster_pack import PACK_HEURISTICS as H1
+    from crucibles_jaxmarl.envs.platformer_pack import PACK_HEURISTICS as H2
+    from crucibles_jaxmarl.envs.twinstick_pack import PACK_HEURISTICS as H3
+    from crucibles_jaxmarl.envs.physics_pack import PACK_HEURISTICS as H4
+    from crucibles_jaxmarl.envs.raycast_pack import PACK_HEURISTICS as H5
+    from crucibles_jaxmarl.envs.three3d_pack import PACK_HEURISTICS as H6
+    from crucibles_jaxmarl.envs.strategy_pack import PACK_HEURISTICS as H7
+
+    return {**H1, **H2, **H3, **H4, **H5, **H6, **H7}
+
+
+_FLAGSHIP_HEURISTICS = {
+    "conveyor_workshop_v2": workshop_heuristic_action,
+    "crossbar_couriers_v2": couriers_heuristic_action,
+    "blast_arena_v2": blast_arena_heuristic_action,
+    "raycast_rovers_v2": raycast_rovers_heuristic_action,
+    "orbital_tug_v2": orbital_tug_heuristic_action,
+    "fog_tactics_v2": fog_tactics_heuristic_action,
+}
+
+
+def select_heuristic_action(env_id: str, state, agent_idx: int, key=None):
+    """Unified heuristic action dispatcher covering all 32 Crucibles environments."""
+    if env_id in _FLAGSHIP_HEURISTICS:
+        return _FLAGSHIP_HEURISTICS[env_id](state, agent_idx)
+    pack_map = _load_pack_heuristics()
+    if env_id in pack_map:
+        import jax
+
+        k = jax.random.PRNGKey(0) if key is None else key
+        return pack_map[env_id](state, agent_idx, k)  # type: ignore[operator]
+    raise ValueError(f"No heuristic registered for '{env_id}'")
+
+
+

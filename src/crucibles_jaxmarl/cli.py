@@ -1,11 +1,10 @@
-"""CLI for Crucibles_JAXMARL smoke tests and vectorized throughput benchmarks."""
+"""CLI for Crucibles_JAXMARL v2: list, benchmark, and Godot 4 WebSocket bridge."""
 
 from __future__ import annotations
 
 import argparse
 import time
 import jax
-import jax.numpy as jnp
 
 from crucibles_jaxmarl.registry import make, registered_envs
 
@@ -35,7 +34,6 @@ def run_benchmark(env_id: str, num_envs: int = 1024, num_steps: int = 200) -> di
 
     scan_fn = jax.jit(lambda k, s: jax.lax.scan(_scan_body, (k, s), None, length=num_steps))
 
-    # Warmup XLA compilation
     (rng, states), warmup_r = scan_fn(rng, states)
     jax.block_until_ready(warmup_r)
 
@@ -55,15 +53,20 @@ def run_benchmark(env_id: str, num_envs: int = 1024, num_steps: int = 200) -> di
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="crucibles", description="Crucibles_JAXMARL v2 CLI")
+    parser = argparse.ArgumentParser(prog="crucibles", description="Crucibles_JAXMARL v2 CLI (32 Envs)")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("list", help="List registered JAX environments")
+    sub.add_parser("list", help="List all 32 registered JAX environments")
 
     bench_p = sub.add_parser("benchmark", help="Run vectorized JAX vmap+scan throughput check")
     bench_p.add_argument("--env", default="all", help="Environment ID or 'all'")
     bench_p.add_argument("--num-envs", type=int, default=1024)
     bench_p.add_argument("--steps", type=int, default=200)
+
+    gd_p = sub.add_parser("godot-serve", help="Launch live WebSocket JAX bridge for Godot 4")
+    gd_p.add_argument("--env", default="sky_sumo_3d", help="Initial environment ID")
+    gd_p.add_argument("--host", default="127.0.0.1")
+    gd_p.add_argument("--port", type=int, default=8765)
 
     args = parser.parse_args()
     if args.cmd == "list":
@@ -73,6 +76,10 @@ def main() -> None:
         targets = registered_envs() if args.env == "all" else [args.env]
         for eid in targets:
             run_benchmark(eid, num_envs=args.num_envs, num_steps=args.steps)
+    elif args.cmd == "godot-serve":
+        from crucibles_jaxmarl.godot_bridge import run_godot_bridge
+
+        run_godot_bridge(env_id=args.env, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

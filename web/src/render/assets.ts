@@ -77,6 +77,28 @@ export const BLENDER_SPRITE_KEYS = [
   "radar_beacon",
   "sentry_patrol",
   "base_depot",
+
+  // 32-Game Suite Extra Blender Sprites (20 sprites)
+  "pot_stove",
+  "chop_board",
+  "canal_boat",
+  "lock_gate",
+  "iron_nail",
+  "war_hammer",
+  "magnet_red",
+  "magnet_blue",
+  "sheep_white",
+  "sheep_gold",
+  "mirror_prism",
+  "battle_tank_p1",
+  "battle_tank_p2",
+  "flag_cyan",
+  "flag_rose",
+  "o2_canister",
+  "tower_ice",
+  "tower_fire",
+  "pinball_bumper",
+  "loot_crate",
 ] as const;
 
 export const CHARACTER_IDS = [

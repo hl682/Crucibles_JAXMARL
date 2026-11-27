@@ -32,12 +32,13 @@ from crucibles_jaxmarl.heuristics import (
     fog_tactics_heuristic_action,
     orbital_tug_heuristic_action,
     raycast_rovers_heuristic_action,
+    select_heuristic_action,
     workshop_heuristic_action,
 )
 from crucibles_jaxmarl.registry import make, registered_envs
 from crucibles_jaxmarl.spaces import Box, Dict, Discrete, Space
 
-__version__ = "2.0.0a1"
+__version__ = "2.1.0"
 
 __all__ = [
     "__version__",
