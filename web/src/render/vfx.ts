@@ -23,6 +23,63 @@ interface FloatingLabel {
   maxLife: number;
 }
 
+export class CalloutBadge {
+  public readonly view = new Container();
+  private readonly bg = new Graphics();
+  private readonly txt: Text;
+  private lastKey = "";
+
+  constructor(
+    initialText: string,
+    borderColor = 0x22d3ee,
+    textColor = 0xf8fafc,
+    fontSize = 11.5,
+    private readonly withPointer = false,
+  ) {
+    this.txt = new Text({
+      text: initialText,
+      style: {
+        fontFamily: "'Outfit', 'Noto Sans SC', system-ui, sans-serif",
+        fontSize,
+        fontWeight: "800",
+        fill: textColor,
+      },
+    });
+    this.txt.anchor.set(0.5);
+    this.view.addChild(this.bg, this.txt);
+    this.setStyle(initialText, borderColor, textColor);
+  }
+
+  public setStyle(text: string, borderColor = 0x22d3ee, textColor = 0xf8fafc): void {
+    const key = `${text}|${borderColor}|${textColor}`;
+    if (key === this.lastKey) return;
+    this.lastKey = key;
+
+    this.txt.text = text;
+    this.txt.style.fill = textColor;
+
+    const padX = 8;
+    const padY = 3.5;
+    const w = Math.max(36, this.txt.width + padX * 2);
+    const h = Math.max(18, this.txt.height + padY * 2);
+
+    this.bg.clear();
+    this.bg
+      .roundRect(-w * 0.5, -h * 0.5, w, h, 7)
+      .fill({ color: 0x050b18, alpha: 0.88 })
+      .stroke({ color: borderColor, width: 1.8, alpha: 0.95 });
+
+    if (this.withPointer) {
+      this.bg
+        .moveTo(-4.5, h * 0.5)
+        .lineTo(4.5, h * 0.5)
+        .lineTo(0, h * 0.5 + 5)
+        .closePath()
+        .fill({ color: borderColor, alpha: 0.95 });
+    }
+  }
+}
+
 export class VfxManager {
   public readonly container = new Container();
   private particles: Particle[] = [];

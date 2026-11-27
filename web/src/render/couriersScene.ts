@@ -36,7 +36,8 @@ import {
   PARCEL_RECIPES,
 } from "../sim/crossbarCouriers";
 import { AtlasBank } from "./assets";
-import { VfxManager } from "./vfx";
+import { CalloutBadge, VfxManager } from "./vfx";
+import { SceneRenderContext } from "./workshopScene";
 
 export const C_CELL = 76;
 
@@ -75,6 +76,13 @@ export class CouriersSceneView {
   private pRings: [Graphics, Graphics];
   private pSprites: [Sprite, Sprite];
   private pHeldSprites: [Sprite, Sprite];
+  private pBadges: [CalloutBadge, CalloutBadge];
+
+  private stDispBadge: CalloutBadge;
+  private stBenchBadge: CalloutBadge;
+  private stRelayBadge: CalloutBadge;
+  private stEmpBadge: CalloutBadge;
+  private stChuteBadge: CalloutBadge;
 
   private elapsedSec = 0;
 
@@ -176,6 +184,37 @@ export class CouriersSceneView {
 
       this.actorLayer.addChild(this.pShadows[i], this.pRings[i], this.pSprites[i], this.pHeldSprites[i]);
     }
+
+    this.pBadges = [
+      new CalloutBadge("1P 你(打包)", 0x22d3ee, 0xecfeff, 11.5, true),
+      new CalloutBadge("AI队友(派送)", 0xe879f9, 0xfae8ff, 11.5, true),
+    ];
+    this.gaugeLayer.addChild(this.pBadges[0].view, this.pBadges[1].view);
+
+    this.stDispBadge = new CalloutBadge("原料架[空格]", 0x38bdf8, 0xe0f2fe, 10.5);
+    this.stBenchBadge = new CalloutBadge("打包台(塞2件)", 0xc084fc, 0xf3e8ff, 10.5);
+    this.stRelayBadge = new CalloutBadge("中继窗[递/取]", 0x34d399, 0xd1fae5, 10.5);
+    this.stEmpBadge = new CalloutBadge("⚡踩此关激光", 0x34d399, 0xd1fae5, 10.5);
+    this.stChuteBadge = new CalloutBadge("收件口 ➜", 0xfacc15, 0xfef9c3, 10.5);
+
+    const [dpx, dpy] = this.cellCenter(0, 1);
+    this.stDispBadge.view.position.set(dpx + 18, dpy - 36);
+    const [bpx, bpy] = this.cellCenter(2, 2);
+    this.stBenchBadge.view.position.set(bpx, bpy - 34);
+    const [rpx, rpy] = this.cellCenter(5, 3);
+    this.stRelayBadge.view.position.set(rpx, rpy + 33);
+    const [epx, epy] = this.cellCenter(3, 5);
+    this.stEmpBadge.view.position.set(epx, epy + 31);
+    const [cpx, cpy] = this.cellCenter(10, 1);
+    this.stChuteBadge.view.position.set(cpx - 8, cpy + 33);
+
+    this.gaugeLayer.addChild(
+      this.stDispBadge.view,
+      this.stBenchBadge.view,
+      this.stRelayBadge.view,
+      this.stEmpBadge.view,
+      this.stChuteBadge.view,
+    );
   }
 
   private cellCenter(gx: number, gy: number): [number, number] {
@@ -301,8 +340,15 @@ export class CouriersSceneView {
     this.vfx.clear();
   }
 
-  public renderFrame(st: CouriersSimState, alpha: number, dtSec: number): void {
+  public renderFrame(
+    st: CouriersSimState,
+    alpha: number,
+    dtSec: number,
+    ctx?: SceneRenderContext,
+  ): void {
     this.elapsedSec += dtSec;
+    const zh = (ctx?.lang ?? "zh") === "zh";
+    const mode = ctx?.mode ?? "solo_ai";
     const easeAlpha = 1 - Math.pow(1 - Math.min(1, Math.max(0, alpha)), 2);
 
     // 1. Laser Crossbars at (5, 1) and (5, 5)
@@ -410,7 +456,46 @@ export class CouriersSceneView {
       } else {
         this.pHeldSprites[i].visible = false;
       }
+
+      const pLabel =
+        i === 0
+          ? mode === "ai_duo"
+            ? "AI-1(左屋)"
+            : zh
+              ? "1P 你(左屋打包)"
+              : "1P YOU (PACK)"
+          : mode === "coop_2p"
+            ? zh
+              ? "2P (右屋派送)"
+              : "2P (DELIVER)"
+            : mode === "ai_duo"
+              ? "AI-2(右屋)"
+              : zh
+                ? "AI队友(右屋派送)"
+                : "AI PARTNER";
+      this.pBadges[i].setStyle(pLabel, i === 0 ? 0xfacc15 : 0xe879f9, i === 0 ? 0xfef9c3 : 0xfae8ff);
+      this.pBadges[i].view.position.set(sx + stunJitter, sy - (held !== C_ITEM_NONE ? 66 : 49) - bob);
     }
+
+    this.stDispBadge.setStyle(zh ? "原料架[空格]" : "PARTS[SPACE]", 0x38bdf8, 0xe0f2fe);
+    this.stBenchBadge.setStyle(zh ? "打包台(塞2件)" : "PACK 2x", 0xc084fc, 0xf3e8ff);
+    this.stRelayBadge.setStyle(
+      st.floorItems[3][5] !== C_ITEM_NONE
+        ? zh
+          ? "包裹待取!"
+          : "TAKE PARCEL!"
+        : zh
+          ? "中继窗[递/取]"
+          : "PASS WINDOW",
+      0x34d399,
+      0xd1fae5,
+    );
+    this.stEmpBadge.setStyle(
+      st.empTimer > 0 ? (zh ? "激光已关闭!" : "LASER OFF!") : zh ? "⚡踩此关激光" : "⚡DISABLE LASER",
+      0x34d399,
+      0xd1fae5,
+    );
+    this.stChuteBadge.setStyle(zh ? "收件口 ➜" : "DROP OFF", 0xfacc15, 0xfef9c3);
 
     // 5. Visual Gauges, EMP Shield Border & Chute Recipe Bubbles (Zero debug text!)
     const g = this.dynamicGauges;

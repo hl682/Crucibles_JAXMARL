@@ -39,7 +39,13 @@ import {
   WorkshopSimState,
 } from "../sim/conveyorWorkshop";
 import { AtlasBank } from "./assets";
-import { VfxManager } from "./vfx";
+import { CalloutBadge, VfxManager } from "./vfx";
+
+export interface SceneRenderContext {
+  lang: "zh" | "en";
+  mode: "solo_ai" | "coop_2p" | "ai_duo";
+  mouseBoardPos: [number, number] | null;
+}
 
 export const W_CELL = 80;
 
@@ -77,6 +83,14 @@ export class WorkshopSceneView {
   private pRings: [Graphics, Graphics];
   private pSprites: [Sprite, Sprite];
   private pHeldSprites: [Sprite, Sprite];
+  private pBadges: [CalloutBadge, CalloutBadge];
+
+  private stDiverterBadge: CalloutBadge;
+  private stCutterTopBadge: CalloutBadge;
+  private stCutterBotBadge: CalloutBadge;
+  private stInfuserBadge: CalloutBadge;
+  private stPodBadge: CalloutBadge;
+  private stBoostBadge: CalloutBadge;
 
   private elapsedSec = 0;
 
@@ -150,6 +164,41 @@ export class WorkshopSceneView {
 
       this.actorLayer.addChild(this.pShadows[i], this.pRings[i], this.pSprites[i], this.pHeldSprites[i]);
     }
+
+    this.pBadges = [
+      new CalloutBadge("1P 你", 0x22d3ee, 0xecfeff, 11.5, true),
+      new CalloutBadge("AI 队友", 0xfb7185, 0xffe4e6, 11.5, true),
+    ];
+    this.gaugeLayer.addChild(this.pBadges[0].view, this.pBadges[1].view);
+
+    this.stDiverterBadge = new CalloutBadge("分流闸[空格]", 0xfbbf24, 0xfef3c7, 10.5);
+    this.stCutterTopBadge = new CalloutBadge("只切蓝矿", 0x38bdf8, 0xe0f2fe, 10.5);
+    this.stCutterBotBadge = new CalloutBadge("只切红矿", 0xfb7185, 0xffe4e6, 10.5);
+    this.stInfuserBadge = new CalloutBadge("蓝+红合成炉", 0xfacc15, 0xfef9c3, 10.5);
+    this.stPodBadge = new CalloutBadge("交货舱 ➜", 0x34d399, 0xd1fae5, 10.5);
+    this.stBoostBadge = new CalloutBadge("⚡2X超频板", 0xfde047, 0xfef9c3, 10);
+
+    const [dx, dy] = this.cellCenter(3, 1);
+    this.stDiverterBadge.view.position.set(dx, dy - 38);
+    const [ctx0, cty0] = this.cellCenter(5, 1);
+    this.stCutterTopBadge.view.position.set(ctx0, cty0 + 34);
+    const [ctx1, cty1] = this.cellCenter(5, 5);
+    this.stCutterBotBadge.view.position.set(ctx1, cty1 + 34);
+    const [ix, iy] = this.cellCenter(7, 3);
+    this.stInfuserBadge.view.position.set(ix, iy - 42);
+    const [px, py] = this.cellCenter(9, 1);
+    this.stPodBadge.view.position.set(px - 6, py + 34);
+    const [ox, oy] = this.cellCenter(7, 6);
+    this.stBoostBadge.view.position.set(ox, oy + 32);
+
+    this.gaugeLayer.addChild(
+      this.stDiverterBadge.view,
+      this.stCutterTopBadge.view,
+      this.stCutterBotBadge.view,
+      this.stInfuserBadge.view,
+      this.stPodBadge.view,
+      this.stBoostBadge.view,
+    );
   }
 
   private cellCenter(gx: number, gy: number): [number, number] {
@@ -298,8 +347,15 @@ export class WorkshopSceneView {
     this.vfx.clear();
   }
 
-  public renderFrame(st: WorkshopSimState, alpha: number, dtSec: number): void {
+  public renderFrame(
+    st: WorkshopSimState,
+    alpha: number,
+    dtSec: number,
+    ctx?: SceneRenderContext,
+  ): void {
     this.elapsedSec += dtSec;
+    const zh = (ctx?.lang ?? "zh") === "zh";
+    const mode = ctx?.mode ?? "solo_ai";
 
     // 1. Animate Conveyor Belts smoothly
     const beltRate = st.overdriveTicks > 0 ? 12 : 6;
@@ -383,7 +439,49 @@ export class WorkshopSceneView {
       } else {
         this.pHeldSprites[i].visible = false;
       }
+
+      const pLabel =
+        i === 0
+          ? mode === "ai_duo"
+            ? "AI-1"
+            : zh
+              ? "1P 你"
+              : "1P YOU"
+          : mode === "coop_2p"
+            ? "2P"
+            : mode === "ai_duo"
+              ? "AI-2"
+              : zh
+                ? "AI 队友"
+                : "AI PARTNER";
+      this.pBadges[i].setStyle(pLabel, i === 0 ? 0x22d3ee : 0xfb7185, i === 0 ? 0xecfeff : 0xffe4e6);
+      this.pBadges[i].view.position.set(sx, sy - (held !== ITEM_NONE ? 68 : 50) - bob);
     }
+
+    this.stDiverterBadge.setStyle(zh ? "分流闸[空格]" : "SORT[SPACE]", 0xfbbf24, 0xfef3c7);
+    this.stCutterTopBadge.setStyle(
+      st.cutterJammed[0] ? (zh ? "卡死! 按空格修" : "JAM! SPACE") : zh ? "只切蓝矿" : "BLUE ONLY",
+      st.cutterJammed[0] ? 0xf43f5e : 0x38bdf8,
+      st.cutterJammed[0] ? 0xffe4e6 : 0xe0f2fe,
+    );
+    this.stCutterBotBadge.setStyle(
+      st.cutterJammed[1] ? (zh ? "卡死! 按空格修" : "JAM! SPACE") : zh ? "只切红矿" : "RED ONLY",
+      st.cutterJammed[1] ? 0xf43f5e : 0xfb7185,
+      st.cutterJammed[1] ? 0xffe4e6 : 0xffe4e6,
+    );
+    this.stInfuserBadge.setStyle(
+      st.infuserOut !== ITEM_NONE
+        ? zh
+          ? "金核就绪[空格取]"
+          : "TAKE CORE!"
+        : zh
+          ? "蓝+红合成炉"
+          : "FUSE GEM",
+      0xfacc15,
+      0xfef9c3,
+    );
+    this.stPodBadge.setStyle(zh ? "交货舱 ➜" : "DELIVER", 0x34d399, 0xd1fae5);
+    this.stBoostBadge.setStyle(zh ? "⚡2X超频板" : "⚡2X BOOST", 0xfde047, 0xfef9c3);
 
     // 5. Visual Gauges, Recipe Callouts & Jam Indicators (Zero raw text!)
     const g = this.dynamicGauges;
